@@ -90,7 +90,28 @@ def short(r):
         out["fd"] = 1  # verified firm marked dissolved (注销) in the admin page
     if r.get("firm_hk"):
         out["fh"] = 1  # verified firm registered in Hong Kong
+    og = eu_origins(r)
+    if og:
+        out["og"] = og  # EU RASFF notification with several countries of origin (China may only be a raw-material origin)
     return out
+
+
+ORIGIN_ZH = {"CN": "中国", "HK": "中国香港", "IN": "印度", "LK": "斯里兰卡", "US": "美国", "ZA": "南非", "CL": "智利",
+             "EC": "厄瓜多尔", "IL": "以色列", "EG": "埃及", "PE": "秘鲁", "VN": "越南", "SM": "圣马力诺", "TH": "泰国",
+             "UO": "不明"}
+
+
+def eu_origins(r):
+    """Chinese names of the origin countries when an EU notification lists more than one."""
+    from .eu import COUNTRY
+    cs = r.get("og") if r.get("src") == "EU" else None
+    if not isinstance(cs, list) or len(cs) < 2:
+        return []
+    names = []
+    for c in cs:
+        iso = (c or {}).get("isoCode") or ""
+        names.append(ORIGIN_ZH.get(iso) or COUNTRY.get(iso) or (c or {}).get("organizationName") or iso)
+    return list(dict.fromkeys(n for n in names if n))
 
 
 def _short(r):
@@ -106,7 +127,7 @@ def _short(r):
 
 def run(out_dir):
     cols = "id,src,pub_date,grp,ind,product,product_orig,problems,detail,legal_limit,quantity,firm,importer,lab_tested,entry_no,action,url,machine_translated"
-    cols += ",ntype,note,fdalab:raw->>FDASampleAnalysis,privlab:raw->>PrivateLabAnalysis,fei:raw->>FEINumber,ind0:raw->>IndustryCodeDescription,vio:raw->>violation,subj:raw->summary->>subject,sgdanger:raw->>danger,sgdesc:raw->>description,sgpic:raw->pictures,cpscd:raw->>_detail_src,cpscimg:raw->Images,aur:raw->>reason"
+    cols += ",ntype,note,fdalab:raw->>FDASampleAnalysis,privlab:raw->>PrivateLabAnalysis,fei:raw->>FEINumber,ind0:raw->>IndustryCodeDescription,vio:raw->>violation,subj:raw->summary->>subject,sgdanger:raw->>danger,sgdesc:raw->>description,sgpic:raw->pictures,cpscd:raw->>_detail_src,cpscimg:raw->Images,aur:raw->>reason,og:raw->summary->originCountries"
     rows = db.fetch_all(cols)
     tt = {(t["kind"], t["source"]): (t["zh"], t["status"])
           for t in db.fetch_table("term_translations", "kind,source,zh,status", "&order=kind,source")}
@@ -126,9 +147,10 @@ def run(out_dir):
         raw = r.get("raw") or {}  # local mode returns whole records instead of the JSON-path columns
         for src, k, rk in (("SG", "sgdanger", "danger"), ("SG", "sgdesc", "description"), ("SG", "sgpic", "pictures"),
                            ("CPSC", "cpscd", "_detail_src"), ("CPSC", "cpscimg", "Images"), ("AU", "aur", "reason"),
+                           ("EU", "og", "summary"),
                            ("US", "fdalab", "FDASampleAnalysis"), ("US", "privlab", "PrivateLabAnalysis")):
             if r.get(k) is None and r.get("src") == src:
-                r[k] = raw.get(rk)
+                r[k] = (raw.get(rk) or {}).get("originCountries") if k == "og" else raw.get(rk)
         if r.get("src") == "SG":
             r["sgd"] = (r.get("sgdanger") or "") + (("\nDescription: " + r["sgdesc"]) if r.get("sgdesc") else "")
     imgs = images.approved()
