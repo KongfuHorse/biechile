@@ -649,10 +649,11 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
       r.f.split("；").forEach(function (name) {
         name = name.trim(); var k = firmKey(name);
         if (!k || /^(UNKNOWN|NA|NONE)$/.test(k)) return;
-        var g = m[k] || (m[k] = { n: 0, names: {}, src: {}, last: "", zh: "", fb: "", fn: "", fd: false, probs: {} });
+        var g = m[k] || (m[k] = { n: 0, names: {}, src: {}, last: "", zh: "", fb: "", fn: "", fd: false, fh: false, probs: {} });
         g.n++; g.names[name] = (g.names[name] || 0) + 1; g.src[r.src] = (g.src[r.src] || 0) + 1;
         if (r.d > g.last) g.last = r.d;
         if (r.fd) g.fd = true;
+        if (r.fh) g.fh = true;
         if (r.fb && !g.fb) g.fb = r.fb;
         if (r.fn && !g.fn) g.fn = r.fn;
         if (r.fz) g.zh = r.fz; else if (!g.zh && CJK_RE.test(name)) g.zh = name;
@@ -661,7 +662,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     });
     function top(o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }); }
     return Object.keys(m).map(function (k) {
-      var g = m[k]; return { name: top(g.names)[0], n: g.n, zh: g.zh, fb: g.fb, fn: g.fn, fd: g.fd, src: top(g.src), last: g.last, probs: top(g.probs).slice(0, 2) };
+      var g = m[k]; return { name: top(g.names)[0], n: g.n, zh: g.zh, fb: g.fb, fn: g.fn, fd: g.fd, fh: g.fh, src: top(g.src), last: g.last, probs: top(g.probs).slice(0, 2) };
     }).sort(function (a, b) { return b.n - a.n || (a.last < b.last ? 1 : -1); });
   }
   function renderFirms() {
@@ -674,7 +675,8 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     var start = (firmPage - 1) * PER, slice = firms.slice(start, start + PER);
     if (!slice.length) { $("firm-rows").innerHTML = '<tr><td colspan="7" class="empty">当前筛选条件下没有带企业名的记录。</td></tr>'; return; }
     $("firm-rows").innerHTML = slice.map(function (g, i) {
-      var zh = g.zh && g.zh !== g.name ? esc(g.zh) : g.zh ? "（原名即中文）" : '<span class="todo">待核实</span>';
+      var zh = g.zh && g.zh !== g.name ? esc(g.zh) : g.zh ? "（原名即中文）" : g.fh ? "" : '<span class="todo">待核实</span>';
+      if (g.fh) zh += '<span class="gone">香港</span>';
       if (g.fd) zh += '<span class="gone">已注销</span>';
       return "<tr>" +
         '<td class="rank" data-k="排名">' + (start + i + 1) + "</td>" +
@@ -826,7 +828,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
       if (r.o) det += '<div class="small">' + esc(r.o) + "</div>";
       if (r.src === "US" && /\[MELAMINE\]/.test(r.x)) det += '<div class="small mel">关于三聚氰胺：FDA 对中国乳制品及含乳食品实行全国性进口警报，进口商拿不出第三方检测证明，就可以按“三聚氰胺”理由拒收，不一定经过化验。“FDA 整票化验”按整票货记录，不代表这一产品检出三聚氰胺。<a href="#mel-note">详细说明</a></div>';
       var firm = (r.src === "SG" || r.src === "SFA") ? (r.f ? '<span class="small">品牌：</span>' + esc(r.f) : '<span class="small">品牌未公开</span>') :
-        (r.f ? esc(r.f) + holdTags(r.f) : r.src === "EU" ? '<span class="small">欧盟不公开企业名</span>' : "") + (r.fz ? '<div class="small">' + esc(r.fz) + (r.fd ? '<span class="gone">已注销</span>' : "") + "</div>" : "") + brandLine(r.fb) + noteLine(r.fn) +
+        (r.f ? esc(r.f) + holdTags(r.f) : r.src === "EU" ? '<span class="small">欧盟不公开企业名</span>' : "") + (r.fz || r.fh ? '<div class="small">' + esc(r.fz || "") + (r.fh ? '<span class="gone">香港</span>' : "") + (r.fd ? '<span class="gone">已注销</span>' : "") + "</div>" : "") + brandLine(r.fb) + noteLine(r.fn) +
         (r.imp ? '<div class="small">进口商：' + esc(r.imp) + "</div>" : "");
       var cat = esc(r.grp) + (r.ind && r.ind !== r.grp ? " · " + esc(r.ind) : "");
       var link = /gdtbt\.org\.cn/.test(r.u || "") ? "广东平台月报" : LINK[r.src] || "原文";
