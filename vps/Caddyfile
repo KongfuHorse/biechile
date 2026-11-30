@@ -3,6 +3,7 @@
 biechile.com {
 	root * /var/www/biechile
 	encode zstd gzip
+	try_files {path} {path}.html {path}/   # /admin -> admin.html, as GitHub Pages did
 	file_server
 	header /data/* Cache-Control "public, max-age=600"
 }
