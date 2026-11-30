@@ -58,7 +58,7 @@ begin
                 from _m join firm_address fa on fa.fei = _m.fei1 where _m.fei1 <> ''),
          one as (select na from ad where length(na) >= 15 group by na having count(*) = 2)
     select a.k, b.k, 'address', 'FDA 档案地址相同：' || a.address_en
-    from ad a join ad b on a.k < b.k and a.na = b.na join one using (na);
+    from ad a join ad b on a.k < b.k and a.na = b.na join one o on o.na = a.na;
 
   -- 3. the same verified credit code
   insert into _c
