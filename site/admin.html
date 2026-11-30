@@ -67,6 +67,11 @@
   td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
   .tag { display:inline-block; font-size:12px; padding:0 7px; border-radius:4px; white-space:nowrap; }
   .tag.ok { color:var(--good); border:1px solid var(--good); }
+  .dupe { border-top:1px solid var(--line); padding:12px 0; }
+  .dpair { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:8px 0; }
+  .dside { border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .dside.more { border-color:var(--good); }
+  @media (max-width:700px) { .dpair { grid-template-columns:1fr; } }
   .tag.none { color:var(--muted); border:1px dashed var(--line); }
   .tag.mt { color:var(--muted); border:1px dashed var(--muted); }
   .links a { margin-right:8px; white-space:nowrap; font-size:12px; }
@@ -137,6 +142,7 @@
     <button type="button" class="on" data-tab="firms" role="tab" aria-selected="true">企业中文名</button>
     <button type="button" data-tab="terms" role="tab" aria-selected="false">翻译核对</button>
     <button type="button" data-tab="images" role="tab" aria-selected="false">产品图片</button>
+    <button type="button" data-tab="dupes" role="tab" aria-selected="false">疑似同一企业 <span id="dupeCount" class="small"></span></button>
     <button type="button" data-tab="users" role="tab" aria-selected="false">后台权限</button>
   </div>
 
@@ -226,6 +232,20 @@
     <div class="pager" id="imgPager"></div>
   </section>
   <!-- 后台权限（只有管理员能看到） -->
+  <!-- 疑似同一企业（只有管理员能看到） -->
+  <section id="tab-dupes" class="card hidden">
+    <div class="help">
+      每天的任务会找出可能是同一家的企业，放在这里等你确认，系统不会自动合并：
+      <ul>
+        <li>名字只差一两个字母（同一城市，去掉地名和通用词后几乎一样），比如 SANJIANGYUAN / SANJIANGYUANG、FOOD / FOODS；</li>
+        <li>FDA 档案里的地址相同，名字不同；</li>
+        <li>核实过的统一社会信用代码相同。</li>
+      </ul>
+      合并后各国通报的原文名字不变，只是在网站和后台算作一家，FDA 编号全部保留；被合并那边已核实的中文名，在保留那边还没核实时会一起转过去。选"不是同一家"的，以后不再提示。
+    </div>
+    <div id="dupeRows"></div>
+  </section>
+
   <section id="tab-users" class="card hidden">
     <h2>我的账号</h2>
     <div class="muted small" style="margin-bottom:8px">现在的用户名：<b id="meName"></b>。改用户名后，你以前审核过的企业会自动改成新用户名，不用重新登录。</div>
@@ -364,6 +384,7 @@ async function enterApp() {
   me = await rpc("admin_me", { p_token: token });
   applyRole();
   await Promise.all([loadFirms(), isAdmin() ? loadTerms() : null]);
+  if (isAdmin()) loadDupes().catch(() => {});   // shows how many pairs are waiting on the tab
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
 }
 const isAdmin = () => me.role === "admin";
@@ -415,7 +436,8 @@ $("pwForm").addEventListener("submit", async e => {
 // ---------- 标签页 ----------
 function showTab(tab) {
   document.querySelectorAll(".tabs button").forEach(x => { x.classList.toggle("on", x.dataset.tab === tab); x.setAttribute("aria-selected", x.dataset.tab === tab); });
-  ["firms", "terms", "images", "users"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== tab));
+  ["firms", "terms", "images", "dupes", "users"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== tab));
+  if (tab === "dupes") loadDupes().catch(err => toast(err.message, true));
   if (tab === "images" && !imgLoaded) loadImages().catch(err => toast(err.message, true));
   if (tab === "users") loadUsers().catch(err => toast(err.message, true));
 }
@@ -678,6 +700,50 @@ $("imgAllAi").addEventListener("click", async () => {
   $("imgAllAi").disabled = false;
 });
 $("imgStatus").addEventListener("change", () => { imgPage = 1; loadImages().catch(err => toast(err.message, true)); });
+
+// ---------- 疑似同一企业 ----------
+let dupes = [];
+const REASON = { name: "名字相近", address: "地址相同", code: "信用代码相同" };
+async function loadDupes() {
+  dupes = await rpc("admin_dupes", { p_token: token });
+  $("dupeCount").textContent = dupes.length ? `(${dupes.length})` : "";
+  renderDupes();
+}
+function dupeSide(x, other) {
+  const feis = String(x.fei || "").split("、").filter(Boolean);
+  const src = (x.sources || []).map(s => SRC_NAME[s] || s).join("、");
+  const more = x.n >= other.n;
+  return `<div class="dside${more ? " more" : ""}">
+    <div><b>${esc(x.firm_en)}</b></div>
+    ${x.zh_name ? `<div><span class="tag ok">已核实</span> ${esc(x.zh_name)}</div>` : ""}
+    <div class="small muted">${x.n} 条记录 · ${esc(src)}${x.city ? " · " + esc(x.city) : ""} · 最近 ${esc(String(x.last_date || ""))} ${esc(x.last_product || "")}</div>
+    ${feis.length ? `<div class="small">${feis.map(f => `<a href="https://datadashboard.fda.gov/oii/firmprofile.htm?FEIu=${encodeURIComponent(f)}" target="_blank" rel="noopener">FEI ${esc(f)}</a>`).join(" · ")}</div>` : ""}
+    ${x.address_en ? `<div class="small muted">FDA 地址：${esc(x.address_en)}</div>` : ""}
+    ${x.credit_code ? `<div class="small muted">信用代码：${esc(x.credit_code)}</div>` : ""}
+  </div>`;
+}
+function renderDupes() {
+  if (!dupes.length) { $("dupeRows").innerHTML = '<div class="muted" style="padding:12px 0">现在没有待确认的。</div>'; return; }
+  $("dupeRows").innerHTML = dupes.map((d, i) => `<div class="dupe" data-i="${i}">
+    <div class="small"><span class="tag mt">${esc(REASON[d.reason] || d.reason)}</span> ${esc(d.detail || "")}</div>
+    <div class="dpair">${dupeSide(d.a, d.b)}${dupeSide(d.b, d.a)}</div>
+    <div class="actions">
+      <button type="button" class="primary" data-merge="a">合并，以左边为主</button>
+      <button type="button" class="primary" data-merge="b">合并，以右边为主</button>
+      <button type="button" data-merge="no">不是同一家</button>
+    </div>
+  </div>`).join("");
+}
+$("dupeRows").addEventListener("click", async e => {
+  const btn = e.target.closest("[data-merge]"); if (!btn) return;
+  const d = dupes[+btn.closest(".dupe").dataset.i];
+  btn.closest(".actions").querySelectorAll("button").forEach(b => b.disabled = true);
+  try {
+    await rpc("admin_dupe_decide", { p_token: token, p_a: d.a_key, p_b: d.b_key, p_keep: btn.dataset.merge });
+    toast(btn.dataset.merge === "no" ? "已标记为不是同一家" : "已合并，网站在下一次更新后生效");
+    await loadDupes();
+  } catch (err) { toast(err.message, true); renderDupes(); }
+});
 
 // ---------- 后台权限 ----------
 let users = [], resetting = null;
