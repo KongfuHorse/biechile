@@ -6,6 +6,17 @@ biechile.com {
 	try_files {path} {path}.html {path}/   # /admin -> admin.html, as GitHub Pages did
 	file_server
 	header /data/* Cache-Control "public, max-age=600"
+
+	# security headers for every page
+	header {
+		Strict-Transport-Security "max-age=31536000"           # browsers use https only, for a year
+		X-Frame-Options "DENY"                                 # no other site may show these pages in a frame
+		X-Content-Type-Options "nosniff"                       # browsers don't guess file types
+		Referrer-Policy "strict-origin-when-cross-origin"      # other sites only see "biechile.com", not the full address
+	}
+	# admin page: scripts, styles, fonts, images and connections only from the listed sources
+	@admin path /admin /admin.html /admin/
+	header @admin Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://arfagbvdcooyudfyyupb.supabase.co; connect-src 'self' https://arfagbvdcooyudfyyupb.supabase.co; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 }
 
 www.biechile.com {
