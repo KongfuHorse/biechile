@@ -314,6 +314,7 @@ const KIND_NAMES = { fda_product: "FDA 产品名", fda_industry: "FDA 行业类�
   kr_product: "韩国 产品名", kr_detail: "韩国 违规内容", kr_prob: "韩国 问题类型",
   sg_product: "Safety Gate 产品名", sg_detail: "Safety Gate 危害和描述",
   cpsc_product: "美国 CPSC 产品名", cpsc_detail: "美国 CPSC 危害和销售情况", cpsc_prob: "美国 CPSC 问题类型",
+  uk_product: "英国 OPSS 产品名", uk_detail: "英国 OPSS 危害和处理措施", uk_prob: "英国 OPSS 问题类型",
   au_product: "澳大利亚 产品名", au_detail: "澳大利亚 不合格原因", au_prob: "澳大利亚 问题类型" };
 const PAGE = 10;   // items per page in all three tabs
 function pager(el, page, total, go) {
@@ -464,7 +465,7 @@ function showTab(tab) {
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
 // ---------- 企业中文名（按归并后的英文名，覆盖所有来源） ----------
-const SRC_NAME = { US: "美国 FDA", TW: "台湾", JP: "日本", KR: "韩国", AU: "澳大利亚", CPSC: "美国 CPSC" };
+const SRC_NAME = { US: "美国 FDA", TW: "台湾", JP: "日本", KR: "韩国", AU: "澳大利亚", CPSC: "美国 CPSC", UK: "英国 OPSS" };
 let firmTotal = 0, firmTimer = null;
 async function loadFirms() {
   const res = await rpc("admin_firms3", { p_token: token, p_status: $("firmStatus").value, p_q: $("firmSearch").value.trim(),
