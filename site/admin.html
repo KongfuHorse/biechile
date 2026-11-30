@@ -68,6 +68,8 @@
   .tag { display:inline-block; font-size:12px; padding:0 7px; border-radius:4px; white-space:nowrap; }
   .tag.ok { color:var(--good); border:1px solid var(--good); }
   .dupe { border-top:1px solid var(--line); padding:12px 0; }
+  .fb { border-top:1px solid var(--line); padding:12px 0; }
+  .fbmsg { white-space:pre-wrap; word-break:break-word; margin:6px 0; }
   .dpair { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:8px 0; }
   .dside { border:1px solid var(--line); border-radius:10px; padding:10px; }
   .dside.more { border-color:var(--good); }
@@ -141,6 +143,7 @@
     <button type="button" data-tab="terms" role="tab" aria-selected="false">翻译核对</button>
     <button type="button" data-tab="images" role="tab" aria-selected="false">产品图片</button>
     <button type="button" data-tab="dupes" role="tab" aria-selected="false">疑似同一企业 <span id="dupeCount" class="small"></span></button>
+    <button type="button" data-tab="feedback" role="tab" aria-selected="false">反馈 <span id="fbCount" class="small"></span></button>
     <button type="button" data-tab="users" role="tab" aria-selected="false">后台权限</button>
   </div>
 
@@ -239,6 +242,26 @@
       合并后各国通报的原文名字不变，只是在网站和后台算作一家，FDA 编号全部保留；被合并那边已核实的中文名，在保留那边还没核实时会一起转过去。选"不是同一家"的，以后不再提示。
     </div>
     <div id="dupeRows"></div>
+  </section>
+
+  <!-- 反馈（只有管理员能看到） -->
+  <section id="tab-feedback" class="card hidden">
+    <div class="help">
+      网站读者通过"反馈"页提交的报错、线索和建议。内容只在这里显示，不会公开。处理完点"已处理"；广告或乱写的点"垃圾"，90 天后自动删除。
+    </div>
+    <div class="bar">
+      <label class="small" for="fbStatus">显示
+        <select id="fbStatus">
+          <option value="new">新反馈</option>
+          <option value="done">已处理</option>
+          <option value="spam">垃圾</option>
+          <option value="all">全部</option>
+        </select>
+      </label>
+      <span class="small muted" id="fbTotal"></span>
+    </div>
+    <div id="fbRows"></div>
+    <div class="pager" id="fbPager"></div>
   </section>
 
   <section id="tab-users" class="card hidden">
@@ -380,6 +403,7 @@ async function enterApp() {
   applyRole();
   await Promise.all([loadFirms(), isAdmin() ? loadTerms() : null]);
   if (isAdmin()) loadDupes().catch(() => {});   // shows how many pairs are waiting on the tab
+  if (isAdmin()) loadFeedback().catch(() => {});
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
 }
 const isAdmin = () => me.role === "admin";
@@ -431,7 +455,8 @@ $("pwForm").addEventListener("submit", async e => {
 // ---------- 标签页 ----------
 function showTab(tab) {
   document.querySelectorAll(".tabs button").forEach(x => { x.classList.toggle("on", x.dataset.tab === tab); x.setAttribute("aria-selected", x.dataset.tab === tab); });
-  ["firms", "terms", "images", "dupes", "users"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== tab));
+  ["firms", "terms", "images", "dupes", "feedback", "users"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== tab));
+  if (tab === "feedback") loadFeedback().catch(err => toast(err.message, true));
   if (tab === "dupes") loadDupes().catch(err => toast(err.message, true));
   if (tab === "images" && !imgLoaded) loadImages().catch(err => toast(err.message, true));
   if (tab === "users") loadUsers().catch(err => toast(err.message, true));
@@ -727,6 +752,45 @@ $("dupeRows").addEventListener("click", async e => {
     await loadDupes();
   } catch (err) { toast(err.message, true); renderDupes(); }
 });
+
+// ---------- 反馈 ----------
+let fbItems = [], fbPage = 1, fbTotal = 0;
+const FB_KIND = { error: "报错", tip: "线索", suggest: "建议" };
+const FB_STATUS = { new: "新", done: "已处理", spam: "垃圾" };
+async function loadFeedback() {
+  const r = await rpc("admin_feedback", { p_token: token, p_status: $("fbStatus").value, p_offset: (fbPage - 1) * PAGE, p_limit: PAGE });
+  fbItems = r.items || []; fbTotal = r.total || 0;
+  $("fbCount").textContent = r.new ? `(${r.new})` : "";
+  $("fbTotal").textContent = `共 ${fbTotal} 条`;
+  renderFeedback();
+}
+function renderFeedback() {
+  pager("fbPager", fbPage, fbTotal, p => { fbPage = p; loadFeedback().catch(err => toast(err.message, true)); });
+  $("fbRows").innerHTML = fbItems.map(x => {
+    const ref = x.ref || {};
+    const refLine = Object.keys(ref).length ? `<div class="small">相关记录：${esc([ref.src, ref.d, ref.p, ref.f].filter(Boolean).join(" · "))}${ref.u ? ` · <a href="${esc(ref.u)}" target="_blank" rel="noopener noreferrer">原文</a>` : ""}</div>` : "";
+    return `<div class="fb" data-id="${x.id}">
+      <div class="small muted">#${x.id} · ${esc(String(x.created_at).slice(0, 16).replace("T", " "))} UTC · <span class="tag mt">${esc(FB_KIND[x.kind] || x.kind)}</span>
+        <span class="tag ${x.status === "new" ? "ok" : "none"}">${esc(FB_STATUS[x.status] || x.status)}</span>${x.handled_by ? ` · ${esc(x.handled_by)}` : ""}</div>
+      <div class="fbmsg">${esc(x.message)}</div>
+      ${refLine}
+      <div class="small">联系方式：${x.contact ? esc(x.contact) : '<span class="muted">未留</span>'}</div>
+      <div class="actions">
+        ${x.status !== "done" ? '<button type="button" class="primary" data-fb="done">已处理</button>' : ""}
+        ${x.status !== "spam" ? '<button type="button" data-fb="spam">垃圾</button>' : ""}
+        ${x.status !== "new" ? '<button type="button" data-fb="new">改回新反馈</button>' : ""}
+      </div>
+    </div>`;
+  }).join("") || '<div class="muted" style="padding:12px 0">没有反馈。</div>';
+}
+$("fbRows").addEventListener("click", async e => {
+  const b = e.target.closest("[data-fb]"); if (!b) return;
+  try {
+    await rpc("admin_feedback_set", { p_token: token, p_id: +b.closest(".fb").dataset.id, p_status: b.dataset.fb });
+    await loadFeedback();
+  } catch (err) { toast(err.message, true); }
+});
+$("fbStatus").addEventListener("change", () => { fbPage = 1; loadFeedback().catch(err => toast(err.message, true)); });
 
 // ---------- 后台权限 ----------
 let users = [], resetting = null;
