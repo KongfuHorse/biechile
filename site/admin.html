@@ -116,6 +116,7 @@
   <header>
     <h1 class="logo">bie<b>chile</b><small>后台</small></h1>
     <div class="right">
+      <span class="muted small" id="whoami"></span>
       <a href="./" target="_blank" rel="noopener">打开网站</a>
       <button type="button" id="refreshSite" title="把刚核实的数据马上发布到网站，约 3 分钟生效">刷新网站数据</button>
       <button type="button" id="pwToggle">修改密码</button>
@@ -136,6 +137,7 @@
     <button type="button" class="on" data-tab="firms" role="tab" aria-selected="true">企业中文名</button>
     <button type="button" data-tab="terms" role="tab" aria-selected="false">翻译核对</button>
     <button type="button" data-tab="images" role="tab" aria-selected="false">产品图片</button>
+    <button type="button" data-tab="users" role="tab" aria-selected="false">后台权限</button>
   </div>
 
   <!-- 企业中文名 -->
@@ -146,7 +148,8 @@
         <li>企业按英文名归并（不分大小写、标点、空格、连字符，&amp;/AND、CO./COMPANY 这类写法算同一家），和网站"企业上榜次数"一致。</li>
         <li>"AI 认识"：AI 表示它知道这家真实企业的中文名，可以点"采用"填进表单，但仍要你查证后再保存。"AI 推测"：按拼音和地名猜的，只能当检索关键词。</li>
         <li>保存时至少要填统一社会信用代码或来源或官网，方便以后查证。</li>
-        <li>保存后，网站会在下一次每日更新（每天早上 6:23，纽约时间）后显示；想马上显示，点右上角"刷新网站数据"，约 3 分钟生效。</li>
+        <li id="firmRefreshHelp">保存后，网站会在下一次每日更新（每天早上 6:23，纽约时间）后显示；想马上显示，点右上角"刷新网站数据"，约 3 分钟生效。</li>
+        <li class="reviewer-only hidden">你可以核实还没核实的企业，也可以修改或删除自己审核过的。别人审核过的企业只能查看，需要改的话请联系管理员。</li>
       </ul>
     </div>
     <div class="bar">
@@ -222,6 +225,44 @@
     <div id="imgList"></div>
     <div class="pager" id="imgPager"></div>
   </section>
+  <!-- 后台权限（只有管理员能看到） -->
+  <section id="tab-users" class="card hidden">
+    <h2>我的账号</h2>
+    <div class="muted small" style="margin-bottom:8px">现在的用户名：<b id="meName"></b>。改用户名后，你以前审核过的企业会自动改成新用户名，不用重新登录。</div>
+    <form id="renameForm" class="bar">
+      <input id="newName" placeholder="新用户名" autocomplete="off" aria-label="新用户名">
+      <input id="renamePw" type="password" placeholder="当前密码" autocomplete="current-password" aria-label="当前密码">
+      <button class="primary" type="submit">修改用户名</button>
+    </form>
+    <form id="pwForm2" class="bar">
+      <input id="oldPw2" type="password" placeholder="原密码" autocomplete="current-password" aria-label="原密码">
+      <input id="newPw2" type="password" placeholder="新密码（至少 8 位）" autocomplete="new-password" aria-label="新密码">
+      <button class="primary" type="submit">修改密码</button>
+    </form>
+
+    <h2 style="margin-top:22px">审核员账号</h2>
+    <div class="help">
+      审核员账号给志愿者核实企业中文名用：
+      <ul>
+        <li>登录后只能看到"企业中文名"这一页，看不到翻译核对、产品图片和这个权限页，也不能点"刷新网站数据"。</li>
+        <li>可以核实还没核实的企业，也可以修改或删除自己审核过的；别人审核过的只能查看。管理员可以修改所有企业。</li>
+        <li>"已核实"列表里会显示每家企业是哪个账号审核的。网站前台不显示审核人。</li>
+        <li>停用后，这个账号会马上退出，不能再登录，它审核过的记录会保留。</li>
+        <li>用户名用英文字母、数字和 _ . -，3 到 32 位；密码至少 8 位。</li>
+      </ul>
+    </div>
+    <form id="newUserForm" class="bar">
+      <input id="nuName" placeholder="用户名" autocomplete="off" aria-label="新账号用户名">
+      <input id="nuPw" type="text" placeholder="初始密码（至少 8 位）" autocomplete="off" aria-label="新账号初始密码">
+      <button class="primary" type="submit">新建审核员账号</button>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>用户名</th><th>角色</th><th>状态</th><th>已审核企业</th><th>最近登录</th><th>创建</th><th></th></tr></thead>
+        <tbody id="userRows"></tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
@@ -249,6 +290,7 @@ function pager(el, page, total, go) {
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+let me = { username: "", role: "" };
 let token = null, firms = [], terms = [], termTotal = 0, firmPage = 1, termPage = 1, editing = null, firmSort = "n_desc";
 
 function store(k, v) { try { v === undefined ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }
@@ -319,8 +361,22 @@ $("logoutBtn").addEventListener("click", async () => {
   showLogin();
 });
 async function enterApp() {
-  await Promise.all([loadFirms(), loadTerms()]);
+  me = await rpc("admin_me", { p_token: token });
+  applyRole();
+  await Promise.all([loadFirms(), isAdmin() ? loadTerms() : null]);
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+}
+const isAdmin = () => me.role === "admin";
+function applyRole() {
+  const admin = isAdmin();
+  $("whoami").textContent = `${me.username}（${admin ? "管理员" : "审核员"}）`;
+  $("refreshSite").classList.toggle("hidden", !admin);
+  $("pwToggle").classList.toggle("hidden", admin);          // the admin changes his password on the 后台权限 page
+  document.querySelector(".tabs").classList.toggle("hidden", !admin);
+  $("firmRefreshHelp").classList.toggle("hidden", !admin);
+  document.querySelectorAll(".reviewer-only").forEach(x => x.classList.toggle("hidden", admin));
+  $("meName").textContent = me.username;
+  if (!admin) showTab("firms");
 }
 
 // ---------- 刷新网站数据 ----------
@@ -357,13 +413,13 @@ $("pwForm").addEventListener("submit", async e => {
 });
 
 // ---------- 标签页 ----------
-document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll(".tabs button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
-  $("tab-firms").classList.toggle("hidden", b.dataset.tab !== "firms");
-  $("tab-terms").classList.toggle("hidden", b.dataset.tab !== "terms");
-  $("tab-images").classList.toggle("hidden", b.dataset.tab !== "images");
-  if (b.dataset.tab === "images" && !imgLoaded) loadImages().catch(err => toast(err.message, true));
-}));
+function showTab(tab) {
+  document.querySelectorAll(".tabs button").forEach(x => { x.classList.toggle("on", x.dataset.tab === tab); x.setAttribute("aria-selected", x.dataset.tab === tab); });
+  ["firms", "terms", "images", "users"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== tab));
+  if (tab === "images" && !imgLoaded) loadImages().catch(err => toast(err.message, true));
+  if (tab === "users") loadUsers().catch(err => toast(err.message, true));
+}
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
 // ---------- 企业中文名（按归并后的英文名，覆盖所有来源） ----------
 const SRC_NAME = { US: "美国 FDA", TW: "台湾", JP: "日本", KR: "韩国", AU: "澳大利亚", CPSC: "美国 CPSC" };
@@ -405,7 +461,7 @@ function renderFirms() {
   $("firmRows").innerHTML = firms.map((f, i) => {
     const rank = (firmPage - 1) * PAGE + i + 1;
     const zh = f.zh_name
-      ? `<span class="tag ok">已核实</span>${f.dissolved ? ' <span class="tag none">已注销</span>' : ""} ${esc(f.zh_name)}${f.brand ? `<div class="small">品牌：${esc(f.brand)}</div>` : ""}<div class="small muted">${esc(f.credit_code || "")} ${f.verified_by ? "· " + esc(f.verified_by) : ""}</div>`
+      ? `<span class="tag ok">已核实</span>${f.dissolved ? ' <span class="tag none">已注销</span>' : ""} ${esc(f.zh_name)}${f.brand ? `<div class="small">品牌：${esc(f.brand)}</div>` : ""}<div class="small muted">${esc(f.credit_code || "")}</div><div class="small muted">审核人：${esc(f.verified_by || "未知")}${f.verified_at ? " · " + esc(String(f.verified_at).slice(0, 10)) : ""}</div>`
       : `<span class="tag none">未核实</span>${aiSummary(f)}`;
     const srcs = (f.sources || []).map(s => SRC_NAME[s] || s).join("、");
     let row = `<tr data-key="${esc(f.firm_key)}">
@@ -415,12 +471,13 @@ function renderFirms() {
       <td class="num">${esc(f.last_date)}<div class="small muted">${esc(f.last_product || "")}</div></td>
       <td>${zh}</td>
       <td>${searchLinks(f)}</td>
-      <td><button type="button" data-edit="${esc(f.firm_key)}">${f.zh_name ? "修改" : "核实"}</button></td>
+      <td>${canEdit(f) ? `<button type="button" data-edit="${esc(f.firm_key)}">${f.zh_name ? "修改" : "核实"}</button>` : '<span class="small muted">仅管理员可改</span>'}</td>
     </tr>`;
     if (editing === f.firm_key) row += editorRow(f);
     return row;
   }).join("") || `<tr><td colspan="7" class="muted">没有符合条件的企业。</td></tr>`;
 }
+const canEdit = f => isAdmin() || !f.zh_name || f.verified_by === me.username;
 function editorRow(f) {
   const c = Array.isArray(f.candidates) ? f.candidates : [];
   const cands = c.length
@@ -614,6 +671,75 @@ $("imgAllAi").addEventListener("click", async () => {
   $("imgAllAi").disabled = false;
 });
 $("imgStatus").addEventListener("change", () => { imgPage = 1; loadImages().catch(err => toast(err.message, true)); });
+
+// ---------- 后台权限 ----------
+let users = [], resetting = null;
+const day = t => t ? String(t).slice(0, 16).replace("T", " ") : "—";
+async function loadUsers() { users = await rpc("admin_users_list", { p_token: token }); renderUsers(); }
+function renderUsers() {
+  $("userRows").innerHTML = users.map(u => {
+    const rev = u.role === "reviewer";
+    let row = `<tr>
+      <td><b>${esc(u.username)}</b>${u.username === me.username ? ' <span class="small muted">（你）</span>' : ""}</td>
+      <td>${rev ? "审核员" : "管理员"}</td>
+      <td>${u.disabled ? '<span class="tag none">已停用</span>' : '<span class="tag ok">正常</span>'}</td>
+      <td class="num">${u.n_verified} 家</td>
+      <td class="num small">${esc(day(u.last_login))}</td>
+      <td class="small muted">${rev ? esc(day(u.created_at)) + (u.created_by ? " · " + esc(u.created_by) : "") : "—"}</td>
+      <td>${rev ? `<button type="button" data-reset="${esc(u.username)}">重设密码</button>
+        <button type="button" class="${u.disabled ? "" : "danger"}" data-disable="${esc(u.username)}" data-to="${u.disabled ? "0" : "1"}">${u.disabled ? "启用" : "停用"}</button>` : ""}</td>
+    </tr>`;
+    if (resetting === u.username) row += `<tr class="editor"><td colspan="7"><form class="bar" data-resetform="${esc(u.username)}" style="margin:0">
+      给 <b>${esc(u.username)}</b> 设新密码：<input id="resetPw" type="text" placeholder="新密码（至少 8 位）" autocomplete="off" aria-label="新密码">
+      <button class="primary" type="submit">保存</button> <button type="button" data-resetcancel>取消</button>
+      <span class="small muted">保存后这个账号会被退出，需要用新密码重新登录。</span></form></td></tr>`;
+    return row;
+  }).join("");
+}
+$("userRows").addEventListener("click", async e => {
+  const r = e.target.closest("[data-reset]"), d = e.target.closest("[data-disable]"), c = e.target.closest("[data-resetcancel]");
+  if (r) { resetting = resetting === r.dataset.reset ? null : r.dataset.reset; renderUsers(); const i = $("resetPw"); if (i) i.focus(); }
+  if (c) { resetting = null; renderUsers(); }
+  if (d) {
+    try {
+      await rpc("admin_set_disabled", { p_token: token, p_username: d.dataset.disable, p_disabled: d.dataset.to === "1" });
+      await loadUsers(); toast(d.dataset.to === "1" ? "已停用" : "已启用");
+    } catch (err) { toast(err.message, true); }
+  }
+});
+$("userRows").addEventListener("submit", async e => {
+  const f = e.target.closest("form[data-resetform]"); if (!f) return;
+  e.preventDefault();
+  try {
+    await rpc("admin_reset_password", { p_token: token, p_username: f.dataset.resetform, p_password: $("resetPw").value });
+    resetting = null; renderUsers(); toast("密码已重设");
+  } catch (err) { toast(err.message, true); }
+});
+$("newUserForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await rpc("admin_create_user", { p_token: token, p_username: $("nuName").value.trim(), p_password: $("nuPw").value });
+    toast(`已新建 ${$("nuName").value.trim()}`); $("nuName").value = ""; $("nuPw").value = "";
+    await loadUsers();
+  } catch (err) { toast(err.message, true); }
+});
+$("renameForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("newName").value.trim();
+  try {
+    await rpc("admin_rename_self", { p_token: token, p_password: $("renamePw").value, p_new: name });
+    $("newName").value = ""; $("renamePw").value = "";
+    me.username = name; applyRole(); await Promise.all([loadUsers(), loadFirms()]);
+    toast("用户名已修改，下次用新用户名登录");
+  } catch (err) { toast(err.message, true); }
+});
+$("pwForm2").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await rpc("admin_change_password", { p_token: token, p_old: $("oldPw2").value, p_new: $("newPw2").value });
+    $("oldPw2").value = ""; $("newPw2").value = ""; toast("密码已修改");
+  } catch (err) { toast(err.message, true); }
+});
 
 // ---------- 启动 ----------
 token = load("adminToken");
