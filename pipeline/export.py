@@ -114,6 +114,11 @@ def run(out_dir):
     firm_note = {f["firm_key"]: f["site_note"].strip() for f in zh_rows if (f.get("site_note") or "").strip()}
     firm_zh2 = {f["firm_key"]: f["zh_name"] for f in zh_rows}
     firm_gone = {f["firm_key"] for f in zh_rows if f.get("dissolved")}
+    try:  # misspelled names merged into one firm (admin table firm_alias)
+        alias = {a["alias_key"]: a["firm_key"] for a in db.fetch_table("firm_alias", "alias_key,firm_key", "&order=alias_key")}
+    except Exception as e:
+        print("firm aliases skipped:", e)
+        alias = {}
     for r in rows:
         raw = r.get("raw") or {}  # local mode returns whole records instead of the JSON-path columns
         for src, k, rk in (("SG", "sgdanger", "danger"), ("SG", "sgdesc", "description"), ("SG", "sgpic", "pictures"),
@@ -129,6 +134,7 @@ def run(out_dir):
     for r in rows:
         if r.get("firm") and r.get("src") not in ("EU", "SG", "SFA"):
             keys = [firms.firm_key(x) for x in r["firm"].split("；")]
+            keys = [alias.get(k, k) for k in keys]
             zh = "；".join(dict.fromkeys(firm_zh2[k] for k in keys if firm_zh2.get(k)))
             if zh:
                 r["firm_zh"] = zh
@@ -167,11 +173,12 @@ def run(out_dir):
         "built": date.today().isoformat(),
         "from": min(str(r["pub_date"]) for r in rows), "to": max(str(r["pub_date"]) for r in rows),
         "years": {y: len(by_year[y]) for y in years}, "sources": SOURCES,
+        "fa": alias,  # the site merges these firm keys in the firm ranking and hold tags
     }
     with open(os.path.join(out_dir, "data", "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
     try:
-        n_holds = export_holds(out_dir, firm_zh2, firm_brand, firm_note)
+        n_holds = export_holds(out_dir, firm_zh2, firm_brand, firm_note, alias)
     except Exception as e:  # the hold lists are optional; never block the export
         print("holds skipped:", e)
         n_holds = 0
@@ -180,14 +187,17 @@ def run(out_dir):
     print(f"exported {len(rows)} records in {len(years)} year files, {n_img} approved images")
 
 
-def export_holds(out_dir, zh, brand=None, note=None):
+def export_holds(out_dir, zh, brand=None, note=None, alias=None):
     """site/data/holds.json: firms currently on the FDA red list or under an Australian holding order."""
     # US, JP, KR from the table (synced daily); AU straight from its hand-refreshed file
     us = db.fetch_table("holds", "src,ref,firm_key,firm,groups,products_zh,reason,listed_on,url,removed_on",
                         "&src=in.(US,JP,KR)&removed_on=is.null&order=src,ref,firm_key")
     for e in us:
         e["listed_on"] = str(e["listed_on"]) if e.get("listed_on") else None
-    rows = holds.site_rows(us + holds.au_rows(), zh, brand, note)
+    entries = us + holds.au_rows()
+    for e in entries:
+        e["firm_key"] = (alias or {}).get(e["firm_key"], e["firm_key"])
+    rows = holds.site_rows(entries, zh, brand, note)
     with open(os.path.join(out_dir, "data", "holds.json"), "w", encoding="utf-8") as f:
         json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
     return len(rows)
