@@ -340,10 +340,11 @@ if __name__ == "__main__":
         run()
 
 
-def site_rows(entries, zh=None, brand=None):
+def site_rows(entries, zh=None, brand=None, note=None):
     """Active entries grouped per country and firm, with short keys for site/data/holds.json."""
     zh = zh or {}
     brand = brand or {}
+    note = note or {}
     groups = {}
     for e in entries:
         if e.get("removed_on") or e.get("revoked"):
@@ -353,6 +354,8 @@ def site_rows(entries, zh=None, brand=None):
                                   "r": [], "d": None, "dm": 0})
         if brand.get(e["firm_key"]):
             g["fb"] = brand[e["firm_key"]].strip()
+        if note.get(e["firm_key"]):
+            g["fn"] = note[e["firm_key"]]
         g["g"] += [x for x in e["groups"] if x not in g["g"]]
         g["p"] += [x for x in e["products_zh"] if x not in g["p"]]
         # link kept short: the alert page id (US) or the instrument file name (AU)
