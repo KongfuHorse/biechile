@@ -13,10 +13,6 @@ do $$ begin
   end if;
 end $$;
 
--- sessions follow a renamed user
-alter table admin_sessions drop constraint if exists admin_sessions_username_fkey;
-alter table admin_sessions add constraint admin_sessions_username_fkey
-  foreign key (username) references admin_users(username) on update cascade on delete cascade;
 
 -- logged-in check: disabled accounts are logged out at once
 create or replace function _admin_check(p_token text)
@@ -197,13 +193,17 @@ begin
   if v_name = v_user then raise exception '新用户名和现在的一样'; end if;
   if v_name !~ '^[A-Za-z0-9_.-]{3,32}$' then raise exception '用户名要 3 到 32 位，只能用英文字母、数字和 _ . -'; end if;
   if exists (select 1 from admin_users where lower(username) = lower(v_name)) then raise exception '这个用户名已经有人用了'; end if;
-  update admin_users set username = v_name where username = v_user;          -- sessions follow (on update cascade)
+  -- copy the account under the new name, move the sessions over, then drop the old row
+  insert into admin_users (username, password_hash, role, disabled, created_at, created_by)
+    select v_name, password_hash, role, disabled, created_at, created_by from admin_users where username = v_user;
+  update admin_sessions set username = v_name where username = v_user;
   update admin_users set created_by = v_name where created_by = v_user;
   update firm_zh set verified_by = v_name where verified_by = v_user;
   update firm_names set verified_by = v_name where verified_by = v_user;
   update record_images set reviewed_by = v_name where reviewed_by = v_user;
   update admin_login_attempts set username = v_name where username = v_user;
   update admin_refresh_log set username = v_name where username = v_user;
+  delete from admin_users where username = v_user;
 end $$;
 
 do $$
