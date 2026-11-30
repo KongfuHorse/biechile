@@ -390,7 +390,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   var HOLD_NAME = { US: "美国 FDA ", AU: "澳大利亚 ", JP: "日本 ", KR: "韩国 " };
   var HOLD_LINK = { US: "进口警报 ", AU: "扣留令 ", JP: "厚生劳动省名单", KR: "食药处名单" };
   var HOLD_URL = { US: function (x) { return "https://www.accessdata.fda.gov/cms_ia/importalert_" + x + ".html"; }, AU: function (x) { return "https://www.agriculture.gov.au/sites/default/files/documents/" + x; }, JP: function (x) { return "https://www.mhlw.go.jp/content/11135200/" + x; }, KR: function () { return "https://impfood.mfds.go.kr/CFCCC01F08"; } };
-  var st = { scope: "food", src: "", grp: "", prob: "", q: "", lab: false, period: "all" };
+  var st = { scope: "food", src: "", grp: "", prob: "", q: "", lab: false, period: "12m" };
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
