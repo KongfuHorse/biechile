@@ -88,6 +88,8 @@ def short(r):
         out["fn"] = r["firm_note"]  # 前端提醒 entered in the admin page
     if r.get("firm_gone"):
         out["fd"] = 1  # verified firm marked dissolved (注销) in the admin page
+    if r.get("firm_hk"):
+        out["fh"] = 1  # verified firm registered in Hong Kong
     return out
 
 
@@ -109,11 +111,12 @@ def run(out_dir):
     tt = {(t["kind"], t["source"]): (t["zh"], t["status"])
           for t in db.fetch_table("term_translations", "kind,source,zh,status", "&order=kind,source")}
     firm_zh = {f["fei"]: f["zh_name"] for f in db.fetch_table("firm_names", "fei,zh_name", "&order=fei")}
-    zh_rows = db.fetch_table("firm_zh", "firm_key,zh_name,dissolved,brand,site_note", "&order=firm_key")
+    zh_rows = db.fetch_table("firm_zh", "firm_key,zh_name,dissolved,brand,site_note,hk", "&order=firm_key")
     firm_brand = {f["firm_key"]: f["brand"] for f in zh_rows if (f.get("brand") or "").strip()}
     firm_note = {f["firm_key"]: f["site_note"].strip() for f in zh_rows if (f.get("site_note") or "").strip()}
     firm_zh2 = {f["firm_key"]: f["zh_name"] for f in zh_rows}
     firm_gone = {f["firm_key"] for f in zh_rows if f.get("dissolved")}
+    firm_hk = {f["firm_key"] for f in zh_rows if f.get("hk")}
     try:  # misspelled names merged into one firm (admin table firm_alias)
         alias = {a["alias_key"]: a["firm_key"] for a in db.fetch_table("firm_alias", "alias_key,firm_key", "&order=alias_key")}
     except Exception as e:
@@ -140,6 +143,8 @@ def run(out_dir):
                 r["firm_zh"] = zh
             if any(k in firm_gone for k in keys):
                 r["firm_gone"] = True
+            if any(k in firm_hk for k in keys):
+                r["firm_hk"] = True
             br = "；".join(dict.fromkeys(firm_brand[k].strip() for k in keys if firm_brand.get(k)))
             if br:
                 r["firm_brand"] = br

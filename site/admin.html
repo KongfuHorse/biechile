@@ -87,6 +87,7 @@
   .sortbtn .arrow { margin-left: 2px; }
   .form-grid label.check { color:var(--text, inherit); font-size:13px; }
   .form-grid label.check input { width:auto; margin:0 4px 0 0; vertical-align:middle; }
+  .form-grid .checks { display:flex; gap:24px; }
   .cands { margin:10px 0; padding:8px 10px; border:1px dashed var(--muted); border-radius:8px; background:var(--card); }
   .cands b { font-weight:500; }
   .cands .warn { color:var(--bad); font-size:12px; }
@@ -489,7 +490,7 @@ function renderFirms() {
   $("firmRows").innerHTML = firms.map((f, i) => {
     const rank = (firmPage - 1) * PAGE + i + 1;
     const zh = f.zh_name
-      ? `<span class="tag ok">已核实</span>${f.dissolved ? ' <span class="tag none">已注销</span>' : ""} ${esc(f.zh_name)}${f.brand ? `<div class="small">品牌：${esc(f.brand)}</div>` : ""}${f.site_note ? `<div class="small">前端提醒：${esc(f.site_note)}</div>` : ""}<div class="small muted">${esc(f.credit_code || "")}</div><div class="small muted">审核人：${esc(f.verified_by || "未知")}${f.verified_at ? " · " + esc(String(f.verified_at).slice(0, 10)) : ""}</div>`
+      ? `<span class="tag ok">已核实</span>${f.dissolved ? ' <span class="tag none">已注销</span>' : ""}${f.hk ? ' <span class="tag none">香港</span>' : ""} ${esc(f.zh_name)}${f.brand ? `<div class="small">品牌：${esc(f.brand)}</div>` : ""}${f.site_note ? `<div class="small">前端提醒：${esc(f.site_note)}</div>` : ""}<div class="small muted">${esc(f.credit_code || "")}</div><div class="small muted">审核人：${esc(f.verified_by || "未知")}${f.verified_at ? " · " + esc(String(f.verified_at).slice(0, 10)) : ""}</div>`
       : `<span class="tag none">未核实</span>${aiSummary(f)}`;
     const srcs = (f.sources || []).map(s => SRC_NAME[s] || s).join("、");
     let row = `<tr data-key="${esc(f.firm_key)}">
@@ -520,14 +521,17 @@ function editorRow(f) {
     ${cands}
     <form class="form-grid" data-save="${esc(f.firm_key)}">
       <label for="${id("zh")}">中文全称<input id="${id("zh")}" name="zh" value="${esc(f.zh_name || "")}" required></label>
-      <label for="${id("code")}">统一社会信用代码<input id="${id("code")}" name="code" value="${esc(f.credit_code || "")}" maxlength="18"></label>
+      <label for="${id("code")}"><span data-codelabel>${f.hk ? "商业登记证号码 BRN" : "统一社会信用代码"}</span><input id="${id("code")}" name="code" value="${esc(f.credit_code || "")}" maxlength="18"></label>
       <label class="wide" for="${id("brand")}">品牌名<input id="${id("brand")}" name="brand" value="${esc(f.brand || "")}" placeholder="如：伊利；Geekvape　多个品牌用分号分开，中英文分号都可以"></label>
       <label class="wide" for="${id("addr")}">中文地址<input id="${id("addr")}" name="addr" value="${esc(f.zh_address || "")}">
         ${f.fda_address ? `<span class="small muted" style="font-weight:normal">FDA 档案地址：${esc(f.fda_address)}</span>` : ""}</label>
       <label class="wide" for="${id("url")}">来源或官网<input id="${id("url")}" name="url" type="url" value="${esc(f.source_url || "")}" placeholder="https://..."></label>
       <label class="wide" for="${id("sitenote")}">前端提醒<textarea id="${id("sitenote")}" name="sitenote" rows="2" placeholder="会显示在网站上这家企业名下面，比如需要读者特别注意的情况">${esc(f.site_note || "")}</textarea></label>
       <label class="wide" for="${id("note")}">后台备注<textarea id="${id("note")}" name="note" rows="2">${esc(f.note || "")}</textarea></label>
-      <label class="wide check" for="${id("gone")}"><input id="${id("gone")}" name="gone" type="checkbox"${f.dissolved ? " checked" : ""}> 已注销</label>
+      <div class="wide checks">
+        <label class="check" for="${id("gone")}"><input id="${id("gone")}" name="gone" type="checkbox"${f.dissolved ? " checked" : ""}> 已注销</label>
+        <label class="check" for="${id("hk")}"><input id="${id("hk")}" name="hk" type="checkbox"${f.hk ? " checked" : ""}> 香港公司</label>
+      </div>
       <div class="actions wide">
         <button type="submit" class="primary">保存为已核实</button>
         <button type="button" data-cancel>取消</button>
@@ -552,9 +556,9 @@ $("firmRows").addEventListener("submit", async e => {
   e.preventDefault();
   const f = firms.find(x => x.firm_key === form.dataset.save), d = new FormData(form);
   try {
-    await rpc("admin_save_firm5", { p_token: token, p_key: f.firm_key, p_firm_en: f.firm_en, p_zh: d.get("zh"),
+    await rpc("admin_save_firm6", { p_token: token, p_key: f.firm_key, p_firm_en: f.firm_en, p_zh: d.get("zh"),
       p_zh_address: d.get("addr"), p_credit_code: d.get("code"), p_source_url: d.get("url"), p_note: d.get("note"),
-      p_dissolved: d.get("gone") === "on", p_brand: d.get("brand"), p_site_note: d.get("sitenote") });
+      p_dissolved: d.get("gone") === "on", p_brand: d.get("brand"), p_site_note: d.get("sitenote"), p_hk: d.get("hk") === "on" });
     editing = null; await loadFirms(); toast("已保存");
   } catch (err) { toast(err.message, true); }
 });
@@ -567,6 +571,12 @@ document.querySelectorAll(".sortbtn").forEach(b => b.addEventListener("click", (
   firmSort = firmSort === k + "_desc" ? k + "_asc" : k + "_desc";
   firmPage = 1; editing = null; loadFirms().catch(err => toast(err.message, true));
 }));
+// 香港公司: the code field becomes the HK Business Registration Number
+$("firmRows").addEventListener("change", e => {
+  if (e.target.name !== "hk") return;
+  const lbl = e.target.closest("form").querySelector("[data-codelabel]");
+  if (lbl) lbl.textContent = e.target.checked ? "商业登记证号码 BRN" : "统一社会信用代码";
+});
 $("firmStatus").addEventListener("change", () => { firmPage = 1; editing = null; loadFirms().catch(err => toast(err.message, true)); });
 
 // ---------- 翻译核对 ----------
