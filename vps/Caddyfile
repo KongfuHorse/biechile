@@ -1,9 +1,19 @@
-# Test phase: plain HTTP on the server's IP, so the site can be checked before DNS moves here.
-# When biechile.com points to this server, the first line becomes "biechile.com, www.biechile.com"
-# and Caddy gets the HTTPS certificate by itself.
-:80 {
+# biechile.com is served from this server. Caddy gets and renews the HTTPS certificate by itself
+# and sends http:// to https://. www redirects to the main domain, like on GitHub Pages before.
+biechile.com {
 	root * /var/www/biechile
 	encode zstd gzip
 	file_server
 	header /data/* Cache-Control "public, max-age=600"
+}
+
+www.biechile.com {
+	redir https://biechile.com{uri} permanent
+}
+
+# plain-HTTP access by IP, kept for speed tests from the NAS
+http://166.1.246.164 {
+	root * /var/www/biechile
+	encode zstd gzip
+	file_server
 }

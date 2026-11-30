@@ -71,7 +71,7 @@ jobs:
       - name: Stop if no data was exported (keeps the old site online)
         run: test -f site/data/meta.json
 
-      - name: Copy the site to the VPS (test copy until DNS points there)
+      - name: Copy the site to the VPS (biechile.com is served from there)
         continue-on-error: true   # a VPS problem must not stop the GitHub Pages deploy
         env:
           KEY: ${{ secrets.VPS_SSH_KEY }}
