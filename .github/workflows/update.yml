@@ -80,7 +80,15 @@ jobs:
         run: |
           test -n "$KEY" || { echo "no VPS key, skipping"; exit 0; }
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/vps && chmod 600 ~/.ssh/vps
+          # the stored secret may lack the BEGIN/END lines; add them back (nothing of the key is printed)
+          printf '%s\n' "$KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/vps.raw
+          if ! grep -q 'BEGIN OPENSSH PRIVATE KEY' ~/.ssh/vps.raw; then
+            { echo '-----BEGIN OPENSSH PRIVATE KEY-----'; cat ~/.ssh/vps.raw; echo '-----END OPENSSH PRIVATE KEY-----'; } > ~/.ssh/vps
+          else
+            cp ~/.ssh/vps.raw ~/.ssh/vps
+          fi
+          rm -f ~/.ssh/vps.raw; chmod 600 ~/.ssh/vps
+          ssh-keygen -y -f ~/.ssh/vps >/dev/null 2>&1 && echo "key reads OK" || { echo "key does NOT read"; exit 1; }
           ssh-keyscan -t rsa "$HOST" 2>/dev/null > ~/.ssh/vps_known
           ssh-keygen -lf ~/.ssh/vps_known | grep -q "$HOST_FP" || { echo "Host key does not match; skipping."; exit 1; }
           rsync -az --delete --exclude CNAME \
