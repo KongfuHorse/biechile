@@ -88,9 +88,6 @@
   .form-grid label.check { color:var(--text, inherit); font-size:13px; }
   .form-grid label.check input { width:auto; margin:0 4px 0 0; vertical-align:middle; }
   .form-grid .checks { display:flex; gap:24px; }
-  .cands { margin:10px 0; padding:8px 10px; border:1px dashed var(--muted); border-radius:8px; background:var(--card); }
-  .cands b { font-weight:500; }
-  .cands .warn { color:var(--bad); font-size:12px; }
   .actions { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
 
   .pager { display:flex; gap:8px; align-items:center; justify-content:center; margin-top:12px; flex-wrap:wrap; font-size:13px; }
@@ -153,7 +150,6 @@
       各国通报大多只给企业英文名。这里只填<b>人工核实过</b>的中文全称，网站上会在英文名下面显示这个中文名，用中文名或英文名都能搜到这家企业在所有来源里的记录。
       <ul>
         <li>企业按英文名归并（不分大小写、标点、空格、连字符，&amp;/AND、CO./COMPANY 这类写法算同一家），和网站"企业上榜次数"一致。</li>
-        <li>"AI 认识"：AI 表示它知道这家真实企业的中文名，可以点"采用"填进表单，但仍要你查证后再保存。"AI 推测"：按拼音和地名猜的，只能当检索关键词。</li>
         <li>保存时至少要填统一社会信用代码或来源或官网，方便以后查证。</li>
         <li id="firmRefreshHelp">保存后，网站会在下一次每日更新（每天早上 6:23，纽约时间）后显示；想马上显示，点右上角"刷新网站数据"，约 3 分钟生效。</li>
         <li class="reviewer-only hidden">你可以核实还没核实的企业，也可以修改或删除自己审核过的。别人审核过的企业只能查看，需要改的话请联系管理员。</li>
@@ -164,8 +160,6 @@
       <label class="small" for="firmStatus">显示
         <select id="firmStatus">
           <option value="todo">未核实</option>
-          <option value="known">AI 认识的（未核实）</option>
-          <option value="ai">有 AI 结果的（未核实）</option>
           <option value="done">已核实</option>
           <option value="all">全部</option>
         </select>
@@ -471,19 +465,6 @@ function searchLinks(f) {
     `<a href="https://www.google.com/search?q=${g}" target="_blank" rel="noopener">Google</a>` +
     `<a href="https://www.gsxt.gov.cn/" target="_blank" rel="noopener">信用公示系统</a></span>`;
 }
-function candLinks(name) {
-  const k = encodeURIComponent(name);
-  return `<span class="links"><a href="https://www.qcc.com/web/search?key=${k}" target="_blank" rel="noopener">企查查</a>` +
-    `<a href="https://www.tianyancha.com/search?key=${k}" target="_blank" rel="noopener">天眼查</a>` +
-    `<a href="https://aiqicha.baidu.com/s?q=${k}" target="_blank" rel="noopener">爱企查</a></span>`;
-}
-function aiSummary(f) {
-  const c = Array.isArray(f.candidates) ? f.candidates : [];
-  const known = c.filter(x => x.basis === "known");
-  if (known.length) return `<div class="small"><span class="tag ok">AI 认识</span> ${esc(known[0].name)}</div>`;
-  if (c.length) return `<div class="small muted">AI 推测 ${c.length} 个</div>`;
-  return "";
-}
 function renderFirms() {
   $("firmCount").textContent = `符合条件 ${firmTotal} 家`;
   pager("firmPager", firmPage, firmTotal, p => { firmPage = p; editing = null; loadFirms().catch(err => toast(err.message, true)); });
@@ -491,7 +472,7 @@ function renderFirms() {
     const rank = (firmPage - 1) * PAGE + i + 1;
     const zh = f.verified_at
       ? `<span class="tag ok">已核实</span>${f.dissolved ? ' <span class="tag none">已注销</span>' : ""}${f.hk ? ' <span class="tag none">香港</span>' : ""} ${f.zh_name ? esc(f.zh_name) : '<span class="small muted">（没有中文名）</span>'}${f.brand ? `<div class="small">品牌：${esc(f.brand)}</div>` : ""}${f.site_note ? `<div class="small">前端提醒：${esc(f.site_note)}</div>` : ""}<div class="small muted">${esc(f.credit_code || "")}</div><div class="small muted">审核人：${esc(f.verified_by || "未知")}${f.verified_at ? " · " + esc(String(f.verified_at).slice(0, 10)) : ""}</div>`
-      : `<span class="tag none">未核实</span>${aiSummary(f)}`;
+      : `<span class="tag none">未核实</span>`;
     const srcs = (f.sources || []).map(s => SRC_NAME[s] || s).join("、");
     let row = `<tr data-key="${esc(f.firm_key)}">
       <td class="num">${rank}</td>
@@ -508,17 +489,8 @@ function renderFirms() {
 }
 const canEdit = f => isAdmin() || !f.verified_at || f.verified_by === me.username;
 function editorRow(f) {
-  const c = Array.isArray(f.candidates) ? f.candidates : [];
-  const cands = c.length
-    ? `<div class="cands">` +
-      c.map(x => `<div style="margin:3px 0">${x.basis === "known" ? '<span class="tag ok">AI 认识</span>' : '<span class="tag none">AI 推测</span>'}
-        <b>${esc(x.name)}</b> <span class="small muted">${esc(x.reason || "")}</span> ${candLinks(x.name)}
-        ${x.basis === "known" ? `<button type="button" class="small" data-use="${esc(x.name)}">采用</button>` : ""}</div>`).join("") +
-      `<div class="warn" style="margin-top:4px">AI 的结果都要查证：在企查查、天眼查或信用公示系统里核对地址和经营范围，再填信用代码或来源或官网。</div></div>`
-    : `<div class="cands small muted">还没有 AI 结果（每日任务会按上榜次数从多到少逐步生成）。</div>`;
   const id = s => `ed-${s}`;
   return `<tr class="editor"><td></td><td colspan="6">
-    ${cands}
     <form class="form-grid" data-save="${esc(f.firm_key)}">
       <label for="${id("zh")}"><span data-zhlabel>${f.hk ? "中文全称（香港公司没有中文名可不填）" : "中文全称"}</span><input id="${id("zh")}" name="zh" value="${esc(f.zh_name || "")}"${f.hk ? "" : " required"}></label>
       <label for="${id("code")}"><span data-codelabel>${f.hk ? "商业登记证号码 BRN" : "统一社会信用代码"}</span><input id="${id("code")}" name="code" value="${esc(f.credit_code || "")}" maxlength="18"></label>
@@ -542,8 +514,7 @@ function editorRow(f) {
 }
 $("firmRows").addEventListener("click", async e => {
   const ed = e.target.closest("[data-edit]"), cancel = e.target.closest("[data-cancel]"),
-        del = e.target.closest("[data-delete]"), use = e.target.closest("[data-use]");
-  if (use) { const z = $("ed-zh"); if (z) { z.value = use.dataset.use; $("ed-code").focus(); } return; }
+        del = e.target.closest("[data-delete]");
   if (ed) { editing = editing === ed.dataset.edit ? null : ed.dataset.edit; renderFirms(); const z = $("ed-zh"); if (z) z.focus(); }
   if (cancel) { editing = null; renderFirms(); }
   if (del) {
