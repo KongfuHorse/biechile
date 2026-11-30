@@ -675,7 +675,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     var start = (firmPage - 1) * PER, slice = firms.slice(start, start + PER);
     if (!slice.length) { $("firm-rows").innerHTML = '<tr><td colspan="7" class="empty">当前筛选条件下没有带企业名的记录。</td></tr>'; return; }
     $("firm-rows").innerHTML = slice.map(function (g, i) {
-      var zh = g.zh && g.zh !== g.name ? esc(g.zh) : g.zh ? "（原名即中文）" : '<span class="todo">待核实</span>';
+      var zh = g.zh && g.zh !== g.name ? esc(g.zh) : g.zh ? "（原名即中文）" : g.fh ? "" : '<span class="todo">待核实</span>';
       if (g.fh) zh += '<span class="gone">香港</span>';
       if (g.fd) zh += '<span class="gone">已注销</span>';
       return "<tr>" +
@@ -828,7 +828,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
       if (r.o) det += '<div class="small">' + esc(r.o) + "</div>";
       if (r.src === "US" && /\[MELAMINE\]/.test(r.x)) det += '<div class="small mel">关于三聚氰胺：FDA 对中国乳制品及含乳食品实行全国性进口警报，进口商拿不出第三方检测证明，就可以按“三聚氰胺”理由拒收，不一定经过化验。“FDA 整票化验”按整票货记录，不代表这一产品检出三聚氰胺。<a href="#mel-note">详细说明</a></div>';
       var firm = (r.src === "SG" || r.src === "SFA") ? (r.f ? '<span class="small">品牌：</span>' + esc(r.f) : '<span class="small">品牌未公开</span>') :
-        (r.f ? esc(r.f) + holdTags(r.f) : r.src === "EU" ? '<span class="small">欧盟不公开企业名</span>' : "") + (r.fz ? '<div class="small">' + esc(r.fz) + (r.fh ? '<span class="gone">香港</span>' : "") + (r.fd ? '<span class="gone">已注销</span>' : "") + "</div>" : "") + brandLine(r.fb) + noteLine(r.fn) +
+        (r.f ? esc(r.f) + holdTags(r.f) : r.src === "EU" ? '<span class="small">欧盟不公开企业名</span>' : "") + (r.fz || r.fh ? '<div class="small">' + esc(r.fz || "") + (r.fh ? '<span class="gone">香港</span>' : "") + (r.fd ? '<span class="gone">已注销</span>' : "") + "</div>" : "") + brandLine(r.fb) + noteLine(r.fn) +
         (r.imp ? '<div class="small">进口商：' + esc(r.imp) + "</div>" : "");
       var cat = esc(r.grp) + (r.ind && r.ind !== r.grp ? " · " + esc(r.ind) : "");
       var link = /gdtbt\.org\.cn/.test(r.u || "") ? "广东平台月报" : LINK[r.src] || "原文";

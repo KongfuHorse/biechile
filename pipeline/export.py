@@ -114,7 +114,7 @@ def run(out_dir):
     zh_rows = db.fetch_table("firm_zh", "firm_key,zh_name,dissolved,brand,site_note,hk", "&order=firm_key")
     firm_brand = {f["firm_key"]: f["brand"] for f in zh_rows if (f.get("brand") or "").strip()}
     firm_note = {f["firm_key"]: f["site_note"].strip() for f in zh_rows if (f.get("site_note") or "").strip()}
-    firm_zh2 = {f["firm_key"]: f["zh_name"] for f in zh_rows}
+    firm_zh2 = {f["firm_key"]: f["zh_name"] for f in zh_rows if f.get("zh_name")}
     firm_gone = {f["firm_key"] for f in zh_rows if f.get("dissolved")}
     firm_hk = {f["firm_key"] for f in zh_rows if f.get("hk")}
     try:  # misspelled names merged into one firm (admin table firm_alias)
