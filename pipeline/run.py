@@ -267,6 +267,13 @@ def main():
             r.raise_for_status()
         except Exception:
             db.log_run("firm_list", 0, 0, "error", traceback.format_exc())
+        # 疑似同一企业: new pairs of probably-identical firm names go to the admin page for a decision
+        try:
+            r = requests.post(f"{db.URL}/rest/v1/rpc/find_firm_dupes", headers=db._h(), json={}, timeout=180)
+            r.raise_for_status()
+            db.log_run("DUPES", 0, int(r.json() or 0), "ok", "new suspected duplicate firm pairs")
+        except Exception:
+            db.log_run("DUPES", 0, 0, "error", traceback.format_exc())
 
         new_terms = {k: sorted(v) for k, v in normalize.untranslated.items() if v}
         if new_terms:
