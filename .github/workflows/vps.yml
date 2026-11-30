@@ -27,7 +27,12 @@ jobs:
           KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/vps && chmod 600 ~/.ssh/vps
+          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/vps && chmod 600 ~/.ssh/vps
+          # format check without printing the key: header, footer, line count, length
+          echo "key lines: $(wc -l < ~/.ssh/vps)  chars: $(wc -c < ~/.ssh/vps)"
+          echo "first line: $(head -1 ~/.ssh/vps | cut -c1-40)"
+          echo "last line:  $(tail -1 ~/.ssh/vps | cut -c1-40)"
+          ssh-keygen -y -f ~/.ssh/vps >/dev/null 2>&1 && echo "key reads OK" || echo "key does NOT read"
           ssh-keyscan -t rsa "$HOST" 2>/dev/null > ~/.ssh/vps_known
           ssh-keygen -lf ~/.ssh/vps_known | grep -q "$HOST_FP" || { echo "Host key does not match; stopping."; exit 1; }
           cat > ~/.ssh/config <<CONF
