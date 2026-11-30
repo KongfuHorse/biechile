@@ -438,7 +438,12 @@ async function loadFirms() {
 }
 function searchLinks(f) {
   const g = encodeURIComponent(`"${f.firm_en}" ${f.city || ""} China`);
-  return `<span class="links">` + (f.profile_url ? `<a href="${esc(f.profile_url)}" target="_blank" rel="noopener">FDA 档案</a>` : "") +
+  // one FDA profile link per FEI (a merged firm can have several)
+  const feis = String(f.fei || "").split("、").filter(Boolean);
+  const fda = feis.length > 1
+    ? feis.map(x => `<a href="https://datadashboard.fda.gov/oii/firmprofile.htm?FEIu=${encodeURIComponent(x)}" target="_blank" rel="noopener">FDA 档案 ${esc(x)}</a>`).join("")
+    : (f.profile_url ? `<a href="${esc(f.profile_url)}" target="_blank" rel="noopener">FDA 档案</a>` : "");
+  return `<span class="links">` + fda +
     `<a href="https://www.qcc.com/web/search?key=${encodeURIComponent(f.firm_en)}" target="_blank" rel="noopener">企查查搜索</a>` +
     `<a href="https://www.google.com/search?q=${g}" target="_blank" rel="noopener">Google</a>` +
     `<a href="https://www.gsxt.gov.cn/" target="_blank" rel="noopener">信用公示系统</a></span>`;
@@ -467,7 +472,7 @@ function renderFirms() {
     const srcs = (f.sources || []).map(s => SRC_NAME[s] || s).join("、");
     let row = `<tr data-key="${esc(f.firm_key)}">
       <td class="num">${rank}</td>
-      <td><b>${esc(f.firm_en)}</b><div class="small muted">${esc(srcs)}${f.city ? " · " + esc(f.city) : ""}${f.fei ? " · FEI " + esc(f.fei) : ""}</div></td>
+      <td><b>${esc(f.firm_en)}</b><div class="small muted">${esc(srcs)}${f.city ? " · " + esc(f.city) : ""}${f.fei ? " · FEI " + esc(String(f.fei).replace(/、/g, "、FEI ")) : ""}</div></td>
       <td class="num">${f.n} 次</td>
       <td class="num">${esc(f.last_date)}<div class="small muted">${esc(f.last_product || "")}</div></td>
       <td>${zh}</td>
