@@ -71,6 +71,22 @@ jobs:
       - name: Stop if no data was exported (keeps the old site online)
         run: test -f site/data/meta.json
 
+      - name: Copy the site to the VPS (test copy until DNS points there)
+        continue-on-error: true   # a VPS problem must not stop the GitHub Pages deploy
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: 166.1.246.164
+          HOST_FP: "SHA256:tdYNj3iUPJubN+NsxWJ/i5yRWAWDVksQOOTO+4AKxjg"
+        run: |
+          test -n "$KEY" || { echo "no VPS key, skipping"; exit 0; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/vps && chmod 600 ~/.ssh/vps
+          ssh-keyscan -t rsa "$HOST" 2>/dev/null > ~/.ssh/vps_known
+          ssh-keygen -lf ~/.ssh/vps_known | grep -q "$HOST_FP" || { echo "Host key does not match; skipping."; exit 1; }
+          rsync -az --delete --exclude CNAME \
+            -e "ssh -i ~/.ssh/vps -o UserKnownHostsFile=~/.ssh/vps_known -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=rsa-sha2-512,rsa-sha2-256" \
+            site/ root@$HOST:/var/www/biechile/
+
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5

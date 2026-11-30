@@ -1,0 +1,9 @@
+# Test phase: plain HTTP on the server's IP, so the site can be checked before DNS moves here.
+# When biechile.com points to this server, the first line becomes "biechile.com, www.biechile.com"
+# and Caddy gets the HTTPS certificate by itself.
+:80 {
+	root * /var/www/biechile
+	encode zstd gzip
+	file_server
+	header /data/* Cache-Control "public, max-age=600"
+}

@@ -1,0 +1,51 @@
+name: VPS (web server)
+
+# Run by hand. "status" only reads; "setup" (re)applies vps/setup.sh and vps/Caddyfile.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "status or setup"
+        required: true
+        default: "status"
+
+permissions:
+  contents: read
+
+jobs:
+  vps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HOST: 166.1.246.164
+      # the server's RSA host key, as shown when the key was first installed; the job stops if it differs
+      HOST_FP: "SHA256:tdYNj3iUPJubN+NsxWJ/i5yRWAWDVksQOOTO+4AKxjg"
+    steps:
+      - uses: actions/checkout@v6
+      - name: SSH key and pinned host key
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/vps && chmod 600 ~/.ssh/vps
+          ssh-keyscan -t rsa "$HOST" 2>/dev/null > ~/.ssh/vps_known
+          ssh-keygen -lf ~/.ssh/vps_known | grep -q "$HOST_FP" || { echo "Host key does not match; stopping."; exit 1; }
+          cat > ~/.ssh/config <<CONF
+          Host vps
+            HostName $HOST
+            User root
+            IdentityFile ~/.ssh/vps
+            UserKnownHostsFile ~/.ssh/vps_known
+            StrictHostKeyChecking yes
+            HostKeyAlgorithms rsa-sha2-512,rsa-sha2-256
+          CONF
+      - name: Status
+        if: ${{ github.event.inputs.task == 'status' }}
+        run: |
+          ssh vps 'uptime; free -m; df -h /; systemctl is-active caddy 2>/dev/null || true; ufw status 2>/dev/null | head -8 || true;
+                   sshd -T | grep -E "^(passwordauthentication|permitrootlogin) "; ls -la /var/www/biechile 2>/dev/null | head; du -sh /var/www/biechile 2>/dev/null || true'
+      - name: Setup
+        if: ${{ github.event.inputs.task == 'setup' }}
+        run: |
+          scp -q vps/Caddyfile vps:/tmp/biechile-Caddyfile
+          ssh vps 'bash -s' < vps/setup.sh
