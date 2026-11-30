@@ -826,7 +826,6 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
       if (r.q) det += '<div class="small">数量：' + esc(r.q) + " · " + esc(r.act) + "</div>";
       else if (r.act) det += '<div class="small">处理：' + esc(r.act) + "</div>";
       if (r.o) det += '<div class="small">' + esc(r.o) + "</div>";
-      if (r.og && r.og.length) det += '<div class="small mel">原产国：' + esc(r.og.join("、")) + "。这条通报列了多个原产国，中国可能只是其中一种原料的产地，不一定是成品产地。</div>";
       if (r.src === "US" && /\[MELAMINE\]/.test(r.x)) det += '<div class="small mel">关于三聚氰胺：FDA 对中国乳制品及含乳食品实行全国性进口警报，进口商拿不出第三方检测证明，就可以按“三聚氰胺”理由拒收，不一定经过化验。“FDA 整票化验”按整票货记录，不代表这一产品检出三聚氰胺。<a href="#mel-note">详细说明</a></div>';
       var firm = (r.src === "SG" || r.src === "SFA") ? (r.f ? '<span class="small">品牌：</span>' + esc(r.f) : '<span class="small">品牌未公开</span>') :
         (r.f ? esc(r.f) + holdTags(r.f) : r.src === "EU" ? '<span class="small">欧盟不公开企业名</span>' : "") + (r.fz || r.fh ? '<div class="small">' + esc(r.fz || "") + (r.fh ? '<span class="gone">香港</span>' : "") + (r.fd ? '<span class="gone">已注销</span>' : "") + "</div>" : "") + brandLine(r.fb) + noteLine(r.fn) +
