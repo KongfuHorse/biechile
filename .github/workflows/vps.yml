@@ -41,7 +41,8 @@ jobs:
           CONF
       - name: Debug connection
         if: ${{ github.event.inputs.task == 'debug' }}
-        run: ssh -v vps 'echo connected; id' 2>&1 | grep -vE "^debug1: (Reading|Applying|identity file|Connecting|channel|Requesting|Entering|pledge|Sending env|kex_|SSH2_MSG|expecting|Local version|compat|Remote protocol|Server host key)" | tail -40
+        run: |
+          ssh -v vps 'echo connected; id' 2>&1 | grep -vE "^debug1: (Reading|Applying|identity file|Connecting|channel|Requesting|Entering|pledge|Sending env|kex_|SSH2_MSG|expecting|Local version|compat|Remote protocol|Server host key)" | tail -40
 
       - name: Status
         if: ${{ github.event.inputs.task == 'status' }}
