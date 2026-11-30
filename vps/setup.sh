@@ -37,8 +37,9 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 CONF
+mkdir -p /run/sshd            # Ubuntu 24.04 starts sshd per connection (ssh.socket); the check needs this folder
 sshd -t
-systemctl reload ssh
+systemctl reload ssh 2>/dev/null || true   # with socket activation each new login reads the new settings anyway
 sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
 
 step "web server"
