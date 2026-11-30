@@ -68,6 +68,7 @@ header .wrap { padding-top: 28px; padding-bottom: 20px; display: grid; gap: 10px
 h1 { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 /* logo: 别吃了！ in Noto Sans SC Black as outlines, so it needs no web font */
 h1 .logo { display: block; height: 64px; width: auto; color: var(--logo); transform: skewX(-12deg); transform-origin: left bottom; }
+.load-note { margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); }
 h1 .h-sub { font-family: var(--font-display); font-size: 22px; line-height: 1.4; font-weight: 700; }
 @media (max-width: 600px) { h1 .logo { height: 48px; } h1 .h-sub { font-size: 18px; } }
 .lede { margin: 0; color: var(--muted); }
@@ -239,6 +240,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
 
 <main>
   <div class="wrap">
+    <p class="load-note" id="load-note" role="status" hidden></p>
     <section class="tiles" aria-label="汇总">
       <div class="tile"><span class="lbl">通报记录</span><span class="num" id="t-rec">0</span><span class="sub" id="t-rec-sub"></span></div>
       <div class="tile"><span class="lbl">货物批次</span><span class="num" id="t-ship">0</span><span class="sub" id="t-ship-sub">美国按报关单去重，其他每条算一批</span></div>
@@ -381,7 +383,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   var LINK = { US: "FDA 企业档案", TW: "TFDA 原文", JP: "厚生劳动省原表", EU: "RASFF 原文", KR: "食药处原文", SG: "Safety Gate 原文", SFA: "食品局原文", CPSC: "CPSC 原文", AU: "澳大利亚原表", CN: "总局通报原文", SZ: "深圳市局原文", HK: "食安中心原文" };
   var SG_IMG = "https://ec.europa.eu/safety-gate-alerts/public/api/notification/";
   var PER = 30;
-  var all = [], meta = null, view = [], fuzzy = false, page = 1, tab = "list", firms = [], firmPage = 1, brandPage = 1, holdPage = 1, cache = {}, range = { from: "", to: "" };
+  var all = [], meta = null, view = [], fuzzy = false, page = 1, tab = "list", firms = [], firmPage = 1, brandPage = 1, holdPage = 1, cache = {}, range = { from: "", to: "" }, loadToken = 0, holdsAsked = false;
   var holds = null, holdKey = {}, holdSrc = "";
   var HOLD_SRC = ["US", "AU", "JP", "KR"];
   var HOLD_TAG = { US: "FDA 自动扣留中", AU: "澳大利亚扣留令中", JP: "日本检查命令中", KR: "韩国暂停进口中" };
@@ -512,7 +514,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   })();
   /* SEARCH END */
 
-  function apply() {
+  function apply(keepPage) {
     var base = all.filter(inScope);
     fillSelect($("f-grp"), countBy(base, function (r) { return r.grp; }));
     fillSelect($("f-prob"), countBy(base, function (r) { return r.prob; }));
@@ -526,8 +528,8 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     });
     var res = Search.run(filtered, st.q);
     view = res.rows; fuzzy = res.fuzzy && view.length > 0;
-    page = 1;
-    renderTiles(); renderMonth(); renderProb(); firmPage = 1; brandPage = 1; holdPage = 1; renderList();
+    if (!keepPage) { page = 1; firmPage = 1; brandPage = 1; holdPage = 1; }
+    renderTiles(); renderMonth(); renderProb(); renderList();
   }
 
   function renderTiles() {
@@ -920,14 +922,36 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
       range.to = st.period === meta.to.slice(0, 4) ? meta.to : st.period + "-12-31";
       if (range.from < meta.from) range.from = meta.from;
     }
+    // Newest year first: show it as soon as it arrives, then add older years one by one in the background,
+    // so a slow connection (e.g. from mainland China) gets a usable page in seconds instead of minutes.
+    var token = ++loadToken, parts = [], note = $("load-note");
     $("rows").innerHTML = '<tr><td colspan="7" class="empty">正在加载数据…</td></tr>';
-    Promise.all(need.map(getYear)).then(function (parts) {
+    function merge(first) {
       all = [].concat.apply([], parts).filter(function (r) { return r.d >= range.from && r.d <= range.to; });
       all.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
-      apply();
-    }).catch(function () {
-      $("rows").innerHTML = '<tr><td colspan="7" class="empty">数据加载失败。请刷新页面再试。</td></tr>';
-    });
+      apply(!first);
+    }
+    function span(i) { return i === 1 ? need[0] : need[i - 1] + "–" + need[0]; }   // years already shown
+    function step(i) {
+      if (token !== loadToken) return;                       // the user picked another period meanwhile
+      if (i >= need.length) { note.hidden = true; return; }
+      if (i > 0) {
+        note.hidden = false;
+        note.textContent = "已显示 " + span(i) + " 年的数据，正在加载 " + need[i] + " 年，上面的统计数字会随之更新…";
+      }
+      getYear(need[i]).then(function (rows) {
+        if (token !== loadToken) return;
+        parts.push(rows); merge(i === 0);
+        if (i === 0 && !holdsAsked) { holdsAsked = true; loadHolds(); }
+        step(i + 1);
+      }).catch(function () {
+        if (token !== loadToken) return;
+        if (i === 0) { note.hidden = true; $("rows").innerHTML = '<tr><td colspan="7" class="empty">数据加载失败。请刷新页面再试。</td></tr>'; return; }
+        note.hidden = false;
+        note.textContent = need[i] + " 年及更早的数据加载失败，现在只显示 " + span(i) + " 年。请刷新页面再试。";
+      });
+    }
+    step(0);
   }
 
   bind();
@@ -940,7 +964,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
       Object.keys(meta.years).sort().reverse().map(function (y) { return '<option value="' + y + '">' + y + " 年</option>"; }).join("") +
       '<option value="all">全部（' + meta.from.slice(0, 4) + " 年起）</option>";
     $("f-period").value = st.period;
-    renderSources(); loadPeriod(); loadHolds();
+    renderSources(); loadPeriod();   // the hold lists load after the first year of records
   }).catch(function () {
     $("rows").innerHTML = '<tr><td colspan="7" class="empty">数据加载失败。请刷新页面再试。</td></tr>';
   });
