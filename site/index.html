@@ -636,8 +636,9 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   var NO_FIRM = { EU: 1, SG: 1, SFA: 1 };  // no firm names, or brands only
   var CJK_RE = /[\u3400-\u9fff]/;
   function firmKey(f) {
-    return f.toUpperCase().replace(/[.,()（）"“”'’]/g, " ").replace(/\bCOMPANY\b/g, "CO").replace(/\bLIMITED\b/g, "LTD")
+    var k = f.toUpperCase().replace(/[.,()（）"“”'’]/g, " ").replace(/\bCOMPANY\b/g, "CO").replace(/\bLIMITED\b/g, "LTD")
       .replace(/\bCORPORATION\b/g, "CORP").replace(/&/g, " AND ").replace(/[\s\-‐–—_\/\\·•+:;!?#*~|]/g, "");
+    return (meta && meta.fa && meta.fa[k]) || k;   // misspellings merged in the admin (firm_alias)
   }
   // freight forwarders and logistics firms: FDA sometimes records the shipper, not the maker
   var NON_PRODUCER = /LOGISTIC|FREIGHT|FORWARDING|\bSHIPPING\b|\bCARGO\b|\bCOURIER\b|\bEXPRESS\b|物流|货运|貨運|货代|貨代|快递|快遞/i;
