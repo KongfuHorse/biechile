@@ -7,8 +7,12 @@
 const ORIGINS = ["https://biechile.com", "https://www.biechile.com"];
 const KINDS: Record<string, string> = { error: "报错", tip: "线索", suggest: "建议" };
 
+// control characters and invisible direction/zero-width marks
+const hidden = (c: number) =>
+  c < 9 || c === 11 || c === 12 || (c > 13 && c < 32) || c === 127 ||
+  (c >= 0x200b && c <= 0x200f) || (c >= 0x2028 && c <= 0x202e) || c === 0xfeff;
 const clean = (s: unknown, max: number) =>
-  String(s ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏ -‮﻿]/g, "").trim().slice(0, max);
+  Array.from(String(s ?? "")).filter((ch) => !hidden(ch.codePointAt(0)!)).join("").trim().slice(0, max);
 
 async function sha256(text: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -52,7 +56,7 @@ Deno.serve(async (req) => {
     ref = {};
     for (const k of ["src", "d", "f", "p", "u"]) {
       const v = clean((b.ref as Record<string, unknown>)[k], 300);
-      if (v && (k !== "u" || /^https:\/\//.test(v))) ref[k] = v;
+      if (v && (k !== "u" || v.startsWith("https://"))) ref[k] = v;
     }
     if (!Object.keys(ref).length) ref = null;
   }
