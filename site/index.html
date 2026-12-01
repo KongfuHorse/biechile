@@ -851,6 +851,17 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     }).join("");
   }
 
+  /* a source chosen while the food / non-food tab has none of its records: move to the tab that has them */
+  function matchScope() {
+    if (!st.src || st.scope === "all") return;
+    var food = 0, other = 0;
+    all.forEach(function (r) { if (r.src === st.src) { if (FOOD.indexOf(r.grp) > -1) food++; else other++; } });
+    if ((st.scope === "food" ? food : other) > 0 || food + other === 0) return;
+    st.scope = st.scope === "food" ? "nonfood" : "food";
+    document.querySelectorAll("#scope button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.scope === st.scope)); });
+    $("f-grp").value = ""; $("f-prob").value = "";
+  }
+
   function setScope(s) {
     st.scope = s;
     document.querySelectorAll("#scope button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.scope === s)); });
@@ -861,7 +872,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   function bind() {
     document.querySelectorAll("#scope button").forEach(function (b) { b.addEventListener("click", function () { setScope(b.dataset.scope); }); });
     $("f-period").addEventListener("change", function (e) { st.period = e.target.value; loadPeriod(); });
-    $("f-src").addEventListener("change", function (e) { st.src = e.target.value; apply(); });
+    $("f-src").addEventListener("change", function (e) { st.src = e.target.value; matchScope(); apply(); });
     $("f-grp").addEventListener("change", function () { apply(); });
     $("rows").addEventListener("click", function (e) {
       var b = e.target.closest(".thumbs button"); if (!b) return;
