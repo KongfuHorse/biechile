@@ -851,6 +851,17 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     }).join("");
   }
 
+  /* sources that only publish one kind: choosing one moves the food / non-food tab to match.
+     Sources with both kinds (US FDA, EU, Japan, SAMR, Shenzhen) leave the tab as it is. */
+  var SRC_SCOPE = { SG: "nonfood", CPSC: "nonfood", UK: "nonfood", TW: "food", KR: "food", AU: "food", SFA: "food", HK: "food" };
+  function matchScope() {
+    var want = SRC_SCOPE[st.src];
+    if (!want || st.scope === "all" || st.scope === want) return;
+    st.scope = want;
+    document.querySelectorAll("#scope button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.scope === st.scope)); });
+    $("f-grp").value = ""; $("f-prob").value = "";
+  }
+
   function setScope(s) {
     st.scope = s;
     document.querySelectorAll("#scope button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.scope === s)); });
@@ -861,7 +872,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   function bind() {
     document.querySelectorAll("#scope button").forEach(function (b) { b.addEventListener("click", function () { setScope(b.dataset.scope); }); });
     $("f-period").addEventListener("change", function (e) { st.period = e.target.value; loadPeriod(); });
-    $("f-src").addEventListener("change", function (e) { st.src = e.target.value; apply(); });
+    $("f-src").addEventListener("change", function (e) { st.src = e.target.value; matchScope(); apply(); });
     $("f-grp").addEventListener("change", function () { apply(); });
     $("rows").addEventListener("click", function (e) {
       var b = e.target.closest(".thumbs button"); if (!b) return;
