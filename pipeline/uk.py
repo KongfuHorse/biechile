@@ -167,11 +167,47 @@ def product_text(r):
     return r["product"]
 
 
+def _clean(text):
+    """Drop the 'PSD case number' / 'Notified by' lines that a few pages put inside the sections."""
+    lines = [re.sub(r"\s*#+\s*Additional information\s*$", "", l, flags=re.I).strip() for l in text.split("\n")]
+    return "\n".join(l for l in lines if l and not re.match(r"(PSD case number|Notified by)\b", l, re.I))
+
+
 def detail_text(r):
-    d = r["hazard"]
-    if r["corrective"]:
-        d += "\nCorrective action: " + r["corrective"]
+    d = _clean(r["hazard"])
+    corr = _clean(r["corrective"])
+    if corr:
+        d += "\nCorrective action: " + corr
     return d
+
+
+PROB_RULES = [  # (type, pattern) on the English hazard text; order in the text decides the order shown
+    ("触电", r"electric(al)? shock|electrocut"),
+    ("火灾/烧伤", r"\bfire\b|\bburn|overheat|scald|flame|explo|ignit"),
+    ("窒息/勒颈", r"chok|suffocat|strangul|entangl|asphyx|small[- ]parts"),
+    ("化学有害物", r"phthalat|\blead\b|cadmium|nickel|boron|formaldehyde|chromium|mercury|hydroquinone|nitrosamine|arsenic|"
+                  r"hydrogen peroxide|asbestos|\bREACH\b|toxic|carcinogen|azo dye|\bPAH|chemical risk|chemical hazard(?! for)"),
+    ("受伤", r"injur|\bfall|tip(s|ping)? over|\bcut\b|cuts|laceration|entrap|crush|magnet|button batter|pierc|puncture|amputat|\btrap"),
+    ("溺水", r"drown"),
+    ("视力/听力损伤", r"hearing|eye (damage|injur)|vision|retina|laser"),
+    ("微生物", r"bacteri|microb|mould|burkholderia|fung"),
+]
+
+
+def problems(r):
+    """Problem types from the hazard text. Falls back to 标签 (marking/instructions only) or 其他."""
+    text = _clean(r["hazard"])
+    if re.search(r"button batter", text, re.I):  # 'chemical burns' from swallowed button cells is not a chemical-content problem
+        text = re.sub(r"chemical (burn|risk|hazard)s?", "burn", text, flags=re.I)
+    hits = []
+    for name, pat in PROB_RULES:
+        m = re.search(pat, text, re.I)
+        if m:
+            hits.append((m.start(), name))
+    out = [n for _, n in sorted(hits)]
+    if not out:
+        out = ["标签"] if re.search(r"warning|label|marking|instruction", text, re.I) else ["其他"]
+    return out
 
 
 def _pick(table, *names):
@@ -264,7 +300,7 @@ def normalize(r, tr, biz=None):
         "id": rec_id(r), "src": "UK", "pub_date": r["date"] or r["published"], "insp_date": None,
         "grp": CATEGORY.get(r["category"], "其他非食品"), "ind": "", "ntype": NTYPE.get(r["type"], "安全报告"),
         "product": tr.get("product") or product_text(r), "product_orig": product_text(r),
-        "problems": tr.get("probs") or ["其他"], "detail": tr.get("detail") or detail_text(r), "legal_limit": "",
+        "problems": tr.get("probs") or problems(r), "detail": tr.get("detail") or detail_text(r), "legal_limit": "",
         "quantity": "", "firm": "；".join(dict.fromkeys(firms)), "importer": "；".join(dict.fromkeys(others)),
         "lab_tested": bool(re.search(r"\btest(ed|ing)?\b|analys|measured|found to contain", r["hazard"], re.I)),
         "entry_no": "", "action": "、".join(dict.fromkeys(measures)), "note": "；".join(facts), "url": r["url"],
