@@ -851,13 +851,13 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     }).join("");
   }
 
-  /* a source chosen while the food / non-food tab has none of its records: move to the tab that has them */
+  /* sources that only publish one kind: choosing one moves the food / non-food tab to match.
+     Sources with both kinds (US FDA, EU, Japan, SAMR, Shenzhen) leave the tab as it is. */
+  var SRC_SCOPE = { SG: "nonfood", CPSC: "nonfood", UK: "nonfood", TW: "food", KR: "food", AU: "food", SFA: "food", HK: "food" };
   function matchScope() {
-    if (!st.src || st.scope === "all") return;
-    var food = 0, other = 0;
-    all.forEach(function (r) { if (r.src === st.src) { if (FOOD.indexOf(r.grp) > -1) food++; else other++; } });
-    if ((st.scope === "food" ? food : other) > 0 || food + other === 0) return;
-    st.scope = st.scope === "food" ? "nonfood" : "food";
+    var want = SRC_SCOPE[st.src];
+    if (!want || st.scope === "all" || st.scope === want) return;
+    st.scope = want;
     document.querySelectorAll("#scope button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.scope === st.scope)); });
     $("f-grp").value = ""; $("f-prob").value = "";
   }
