@@ -14,7 +14,7 @@ on:
         required: false
         default: ""
       skip:
-        description: "Sources to skip, separated by spaces (tw us jp eu kr sg sfa cpsc au uk hk cn img firms). Leave empty to run all."
+        description: "Sources to skip, separated by spaces (tw us jp eu kr sg sfa cpsc au uk ca hk cn img firms). Leave empty to run all."
         required: false
         default: ""
   push:
@@ -44,12 +44,14 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Keep UK product photos between runs (only new ones are downloaded)
+      - name: Keep UK and Canada product photos between runs (only new ones are downloaded)
         uses: actions/cache@v4
         with:
-          path: site/img/uk
-          key: uk-img-${{ github.run_id }}
-          restore-keys: uk-img-
+          path: |
+            site/img/uk
+            site/img/ca
+          key: photos-${{ github.run_id }}
+          restore-keys: photos-
 
       - name: Fetch new records and export JSON
         id: fetch

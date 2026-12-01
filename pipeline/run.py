@@ -2,7 +2,7 @@
   python -m pipeline.run                     # daily update: new TW notices + FDA last 30 days, then export
   python -m pipeline.run --since 2023-01-01  # backfill from a date
   python -m pipeline.run --export-only       # only rebuild the website JSON files
-  python -m pipeline.run --skip tw us        # skip sources: tw us jp eu kr sg sfa cpsc au uk img
+  python -m pipeline.run --skip tw us        # skip sources: tw us jp eu kr sg sfa cpsc au uk ca img
 """
 import argparse
 import os
@@ -12,7 +12,7 @@ import traceback
 import requests
 from datetime import date, timedelta
 
-from . import au, cn_daily, cpsc, db, eu, export, fda_address, firms, hk, holds, images, jp, kr, mt, normalize, sfa, sg, sources, uk
+from . import au, cn_daily, cpsc, db, eu, export, fda_address, firms, hk, holds, images, jp, kr, mt, normalize, sfa, sg, sources, uk, ca
 
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 
@@ -169,9 +169,36 @@ def run_uk(since_arg, cache):
     db.log_run("UK", len(raw), stored, "ok", f"since={since} skipped_existing={len(have)} firms_from_enforcement_lists={changed} problem_types_fixed={fixed}")
 
 
+def run_ca(since_arg, cache):
+    """Health Canada consumer product recalls made in China/Hong Kong. The daily run opens the pages of
+    recalls updated in the last 60 days that we don't have; a backfill (--since) opens every consumer
+    recall page updated since that date (not before 2008), four at a time."""
+    since = since_arg or (date.today() - timedelta(days=60)).isoformat()
+    since = max(since, ca.FIRST_YEAR)
+    have = db.ids("CA")
+    rows = [r for r in ca.listing(since[:4]) if r["Last updated"] >= since and f"CA-{r['NID']}" not in have]
+    raw = []
+    if rows:
+        from concurrent.futures import ThreadPoolExecutor
+        parts = [rows[i::4] for i in range(4)]
+        with ThreadPoolExecutor(4) as ex:
+            for got in ex.map(lambda p: ca.fetch(p, pause=0.2), parts):
+                raw += got
+    stored = 0
+    for i in range(0, len(raw), 300):
+        part = raw[i:i + 300]
+        tr = mt.prepare("CA", part, ca.product_text, ca.detail_text, cache)
+        recs = list({x["id"]: x for x in (ca.normalize(r, tr(r), uk.problems_text) for r in part)}.values())
+        stored += db.upsert(recs)
+        print(f"  CA: {stored} records stored", flush=True)
+    db.log_run("CA", len(raw), stored, "ok", f"since={since} pages_opened={len(rows)} skipped_existing={len(have)}")
+
+
 def run_intl(key, since_arg, cache):
     if key == "uk":
         return run_uk(since_arg, cache)
+    if key == "ca":
+        return run_ca(since_arg, cache)
     if key == "sfa":
         return run_sfa(since_arg, cache)
     if key == "eu":
@@ -196,7 +223,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", help="backfill start date YYYY-MM-DD")
     ap.add_argument("--export-only", action="store_true")
-    ap.add_argument("--skip", nargs="*", default=[], help="sources to skip: tw us jp eu kr sg sfa cpsc au uk hk cn holds img firms")
+    ap.add_argument("--skip", nargs="*", default=[], help="sources to skip: tw us jp eu kr sg sfa cpsc au uk ca hk cn holds img firms")
     a = ap.parse_args()
     print("storage:", "Supabase" if db.using_supabase() else "local file")
     failed = False
@@ -243,7 +270,7 @@ def main():
 
         # Japan, EU, Korea
         cache = None
-        for key in ("jp", "eu", "kr", "sg", "sfa", "cpsc", "au", "uk"):
+        for key in ("jp", "eu", "kr", "sg", "sfa", "cpsc", "au", "uk", "ca"):
             if key in a.skip:
                 continue
             try:
@@ -301,6 +328,12 @@ def main():
                 db.log_run("IMG_UK", p, n, "ok", "PDFs opened / photos stored")
             except Exception:
                 db.log_run("IMG_UK", 0, 0, "error", traceback.format_exc())
+            # Canada records: photos from the recall page
+            try:
+                p, n = images.run_ca()
+                db.log_run("IMG_CA", p, n, "ok", "records checked / photos stored")
+            except Exception:
+                db.log_run("IMG_CA", 0, 0, "error", traceback.format_exc())
 
         # AI Chinese names for firms: paused (Nov 2026, not accurate enough). Names already made stay in firm_ai.
         # firms.generate_candidates2() is kept for a later decision.
