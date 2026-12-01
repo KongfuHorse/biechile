@@ -158,7 +158,15 @@ def run_uk(since_arg, cache):
             db.update(x["id"], {"firm": n["firm"], "importer": n["importer"], "note": n["note"],
                                 "raw": {**full["raw"], "_biz": new}})
             changed += 1
-    db.log_run("UK", len(raw), stored, "ok", f"since={since} skipped_existing={len(have)} firms_from_enforcement_lists={changed}")
+    # backfill runs also re-check the problem types of stored records (after a change to uk.PROB_RULES)
+    fixed = 0
+    if since_arg:
+        for x in db.fetch_table("records", "id,problems,raw", "&src=eq.UK&order=id"):
+            p = uk.problems(x["raw"])
+            if p != x["problems"]:
+                db.update(x["id"], {"problems": p})
+                fixed += 1
+    db.log_run("UK", len(raw), stored, "ok", f"since={since} skipped_existing={len(have)} firms_from_enforcement_lists={changed} problem_types_fixed={fixed}")
 
 
 def run_intl(key, since_arg, cache):
