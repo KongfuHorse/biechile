@@ -177,13 +177,17 @@ NONFOOD_TYPES = {
     "标签": "missing warnings or labels, instructions",
     "其他": "none of the above",
 }
-NONFOOD_SRCS = ("CPSC",)
+NONFOOD_SRCS = ("CPSC", "UK")
 SRC_LANG = {"JP": "Japanese (from Japan's Ministry of Health border inspection records)",
             "EU": "English or another EU language (from the EU RASFF food alert system)",
             "KR": "Korean (from Korea's Ministry of Food and Drug Safety import inspection records)",
             "AU": "English (from Australia's imported food inspection failing food reports; the problem text names the test and the substance found)",
             "CPSC": "English (from US Consumer Product Safety Commission recalls of consumer products; the problem text has the hazard, "
                     "incidents and where it was sold; translate all of it, starting each part on a new line)",
+            "UK": "English (from the UK Office for Product Safety and Standards product safety reports and recalls; "
+                  "the problem text has the hazard, the regulations not met, and a line starting with 'Corrective action:' "
+                  "that says what was done; translate all of it and start that last part on a new line with '处理措施：'. "
+                  "Translate 'sold via Amazon' and similar as '经亚马逊销售' etc.)",
             "SG": "English (from the EU Safety Gate alert system for dangerous non-food products such as toys, "
                   "electrical appliances, cosmetics and children's products; the product field has the product type "
                   "and the product name, separated by |)"}

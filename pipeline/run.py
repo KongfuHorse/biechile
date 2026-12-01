@@ -2,7 +2,7 @@
   python -m pipeline.run                     # daily update: new TW notices + FDA last 30 days, then export
   python -m pipeline.run --since 2023-01-01  # backfill from a date
   python -m pipeline.run --export-only       # only rebuild the website JSON files
-  python -m pipeline.run --skip tw us        # skip sources: tw us jp eu kr sg sfa cpsc au img
+  python -m pipeline.run --skip tw us        # skip sources: tw us jp eu kr sg sfa cpsc au uk img
 """
 import argparse
 import os
@@ -12,7 +12,7 @@ import traceback
 import requests
 from datetime import date, timedelta
 
-from . import au, cn_daily, cpsc, db, eu, export, fda_address, firms, hk, holds, images, jp, kr, mt, normalize, sfa, sg, sources
+from . import au, cn_daily, cpsc, db, eu, export, fda_address, firms, hk, holds, images, jp, kr, mt, normalize, sfa, sg, sources, uk
 
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 
@@ -133,7 +133,37 @@ def run_sfa(since_arg, cache):
     db.log_run("SFA", len(recs), n, "ok", f"since={since} withdrawn_marked={marked}")
 
 
+def run_uk(since_arg, cache):
+    """UK OPSS product safety reports and recalls, origin China/Hong Kong. Daily run looks at the last
+    30 days; records already stored are not fetched again. Business names from the OPSS enforcement
+    lists fill in the firm, also for records stored earlier when a new list comes out."""
+    since = since_arg or (date.today() - timedelta(days=30)).isoformat()
+    have = db.ids("UK")
+    biz = uk.enforcement_map()
+    raw = uk.fetch(since, skip=have)
+    stored = 0
+    for i in range(0, len(raw), 300):
+        part = raw[i:i + 300]
+        tr = mt.prepare("UK", part, uk.product_text, uk.detail_text, cache)
+        recs = list({x["id"]: x for x in (uk.normalize(r, tr(r), biz.get(r["psd"])) for r in part)}.values())
+        stored += db.upsert(recs)
+        print(f"  UK: {stored} records stored", flush=True)
+    # enforcement lists published after a record was stored
+    changed = 0
+    for x in db.fetch_table("records", "id,psd:raw->>psd,b:raw->_biz", "&src=eq.UK&order=id"):
+        new = biz.get(x.get("psd") or "") or []
+        if new and new != (x.get("b") or []):
+            full = db.fetch_table("records", "id,raw", f"&id=eq.{x['id']}")[0]
+            n = uk.normalize(full["raw"], {}, new)
+            db.update(x["id"], {"firm": n["firm"], "importer": n["importer"], "note": n["note"],
+                                "raw": {**full["raw"], "_biz": new}})
+            changed += 1
+    db.log_run("UK", len(raw), stored, "ok", f"since={since} skipped_existing={len(have)} firms_from_enforcement_lists={changed}")
+
+
 def run_intl(key, since_arg, cache):
+    if key == "uk":
+        return run_uk(since_arg, cache)
     if key == "sfa":
         return run_sfa(since_arg, cache)
     if key == "eu":
@@ -158,7 +188,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", help="backfill start date YYYY-MM-DD")
     ap.add_argument("--export-only", action="store_true")
-    ap.add_argument("--skip", nargs="*", default=[], help="sources to skip: tw us jp eu kr sg sfa cpsc au hk cn holds img firms")
+    ap.add_argument("--skip", nargs="*", default=[], help="sources to skip: tw us jp eu kr sg sfa cpsc au uk hk cn holds img firms")
     a = ap.parse_args()
     print("storage:", "Supabase" if db.using_supabase() else "local file")
     failed = False
@@ -205,7 +235,7 @@ def main():
 
         # Japan, EU, Korea
         cache = None
-        for key in ("jp", "eu", "kr", "sg", "sfa", "cpsc", "au"):
+        for key in ("jp", "eu", "kr", "sg", "sfa", "cpsc", "au", "uk"):
             if key in a.skip:
                 continue
             try:
@@ -257,6 +287,12 @@ def main():
                 db.log_run("IMG", p, n, "ok", "pages opened / candidate images")
             except Exception:
                 db.log_run("IMG", 0, 0, "error", traceback.format_exc())
+            # UK records: official photos taken from the attached PDF (shown without review, like Safety Gate)
+            try:
+                p, n = images.run_uk()
+                db.log_run("IMG_UK", p, n, "ok", "PDFs opened / photos stored")
+            except Exception:
+                db.log_run("IMG_UK", 0, 0, "error", traceback.format_exc())
 
         # AI Chinese names for firms: paused (Nov 2026, not accurate enough). Names already made stay in firm_ai.
         # firms.generate_candidates2() is kept for a later decision.

@@ -232,6 +232,57 @@ def run(limit=400):
     return pages, found
 
 
+def run_uk(limit=600):
+    """UK OPSS records: take the product photos out of the attached PDF and store them under uk/<record id>/.
+    The paths go into raw._img ([] when the PDF has no photos or is gone), so each PDF is opened once."""
+    if not db.using_supabase():
+        return 0, 0
+    from . import uk
+    todo = db.fetch_table("records", "id,raw", "&src=eq.UK&raw->_img=is.null&order=pub_date.desc")[:limit]
+    opened = stored = 0
+    for rec in todo:
+        raw = rec["raw"] or {}
+        paths = []
+        if raw.get("pdf"):
+            try:
+                r = uk.S.get(raw["pdf"], timeout=90)
+                opened += 1
+                if r.ok:
+                    for i, data in enumerate(uk.pdf_images(r.content)):
+                        path = f"uk/{rec['id']}/{i + 1}.webp"
+                        upload(path, data)
+                        paths.append(path)
+                elif r.status_code < 500 and r.status_code != 429:
+                    pass  # 404/410: the PDF was taken down; record it as having no photos
+                else:
+                    continue  # try again next run
+            except requests.RequestException:
+                continue
+            except Exception as e:  # a broken PDF: no photos
+                print(f"  UK photo error {rec['id']}: {type(e).__name__}: {e}"[:200], flush=True)
+        db.update(rec["id"], {"raw": {**raw, "_img": paths}})
+        stored += len(paths)
+    print(f"  UK photos: {opened} PDFs opened, {stored} photos stored", flush=True)
+    return opened, stored
+
+
+def download_uk(target_dir, paths):
+    """Copy UK photos into the site. Files already there (kept between runs by the workflow cache) are skipped."""
+    import os
+    n = 0
+    for p in paths:
+        dest = os.path.join(target_dir, p)
+        if os.path.exists(dest):
+            continue
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        r = requests.get(f"{db.URL}/storage/v1/object/public/{BUCKET}/{p}", timeout=60)
+        if r.ok:
+            with open(dest, "wb") as f:
+                f.write(r.content)
+            n += 1
+    return n
+
+
 def approved():
     """{record_id: [storage paths]} for approved images."""
     if not db.using_supabase():
