@@ -5,7 +5,7 @@ import re
 from collections import defaultdict
 from datetime import date
 
-from . import cn_site, db, firms, holds, images, normalize
+from . import cn_site, db, en, en_page, firms, holds, images, normalize
 
 SOURCES = {
     "TW": {"name": "中国台湾 食品药物管理署 (TFDA)", "url": "https://www.fda.gov.tw/UnsafeFood/UnsafeFood.aspx"},
@@ -198,9 +198,19 @@ def run(out_dir):
         n_img += images.download_uk(os.path.join(out_dir, "img"), [p for r in rows if r.get("src") in ("UK", "CA") for p in (r.get("ukimg") or [])])
     except Exception as e:
         print("uk photos skipped:", e)
-    by_year = defaultdict(list)
+    by_year, en_year, en_miss = defaultdict(list), defaultdict(list), defaultdict(int)
     for r in rows:
-        by_year[str(r["pub_date"])[:4]].append(short(r))
+        s = short(r)
+        by_year[str(r["pub_date"])[:4]].append(s)
+        try:  # English homepage /en/: sources with official English text only
+            e = en.record(r, s)
+        except Exception as ex:
+            print("english record skipped:", r.get("id"), ex)
+            e = None
+        if e:
+            en_year[str(r["pub_date"])[:4]].append(e)
+        elif r.get("src") in en.SOURCES:
+            en_miss[r["src"]] += 1
     os.makedirs(os.path.join(out_dir, "data"), exist_ok=True)
     years = sorted(by_year, reverse=True)
     for y in years:
@@ -215,6 +225,12 @@ def run(out_dir):
     with open(os.path.join(out_dir, "data", "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
     try:
+        export_en(out_dir, en_year, alias)
+        print(f"english records: {sum(len(v) for v in en_year.values())}, left out (no English original): {dict(en_miss)}")
+        en_page.build(out_dir)
+    except Exception as e:  # the English page is optional; never block the export
+        print("english page skipped:", e)
+    try:
         n_holds = export_holds(out_dir, firm_zh2, firm_brand, firm_note, alias)
     except Exception as e:  # the hold lists are optional; never block the export
         print("holds skipped:", e)
@@ -222,6 +238,21 @@ def run(out_dir):
     print(f"hold list firms: {n_holds}")
     print(f"mainland sampling rows: {len(cn)}")
     print(f"exported {len(rows)} records in {len(years)} year files, {n_img} approved images")
+
+
+def export_en(out_dir, en_year, alias):
+    """site/data/en/: the same year files and meta.json, in English, for the English homepage /en/."""
+    d = os.path.join(out_dir, "data", "en")
+    os.makedirs(d, exist_ok=True)
+    years = sorted(en_year, reverse=True)
+    for y in years:
+        with open(os.path.join(d, f"{y}.json"), "w", encoding="utf-8") as f:
+            json.dump(en_year[y], f, ensure_ascii=False, separators=(",", ":"))
+    dates = [r["d"] for v in en_year.values() for r in v]
+    meta = {"built": date.today().isoformat(), "from": min(dates), "to": max(dates),
+            "years": {y: len(en_year[y]) for y in years}, "sources": en.SOURCES_EN, "fa": alias}
+    with open(os.path.join(d, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=1)
 
 
 def export_holds(out_dir, zh, brand=None, note=None, alias=None):
