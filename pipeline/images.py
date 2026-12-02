@@ -312,6 +312,46 @@ def run_ca(limit=600):
     return done, stored
 
 
+def run_oecd(limit=600):
+    """Australia/Korea records from the OECD portal: download the photos the portal keeps (one request a
+    second, see oecd.PAUSE), store them under oecd/<record id>/ and put the paths in raw._img."""
+    if not db.using_supabase():
+        return 0, 0
+    import time
+    from . import oecd
+    todo = []
+    for src in oecd.COUNTRIES:
+        todo += db.fetch_table("records", "id,raw", f"&src=eq.{src}&raw->_img=is.null&order=pub_date.desc")
+    done = stored = 0
+    for rec in todo[:limit]:
+        raw = rec["raw"] or {}
+        paths, failed = [], False
+        for url in (raw.get("images") or [])[:6]:
+            try:
+                r = oecd.S.get(url, timeout=60)
+                time.sleep(oecd.PAUSE)
+                if r.status_code == 429 or r.status_code >= 500:
+                    failed = True
+                    break
+                if not r.ok:
+                    continue
+                path = f"oecd/{rec['id']}/{len(paths) + 1}.webp"
+                upload(path, to_webp(r.content))
+                paths.append(path)
+            except requests.RequestException:
+                failed = True
+                break
+            except Exception as e:  # not an image
+                print(f"  OECD photo error {rec['id']}: {type(e).__name__}: {e}"[:200], flush=True)
+        if failed:
+            continue
+        db.update(rec["id"], {"raw": {**raw, "_img": paths}})
+        done += 1
+        stored += len(paths)
+    print(f"  OECD photos: {done} records done, {stored} photos stored", flush=True)
+    return done, stored
+
+
 def download_uk(target_dir, paths):
     """Copy UK photos into the site. Files already there (kept between runs by the workflow cache) are skipped."""
     import os

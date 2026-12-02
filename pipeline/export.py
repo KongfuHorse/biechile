@@ -24,8 +24,13 @@ SOURCES = {
     "HK": {"name": "中国香港 食物安全中心 食物警报", "url": "https://www.cfs.gov.hk/sc_chi/whatsnew/whatsnew_fa/whatsnew_fa.html"},
     "UK": {"name": "英国 产品安全与标准办公室 产品安全报告和召回 (OPSS)", "url": "https://www.gov.uk/product-safety-alerts-reports-recalls"},
     "CA": {"name": "加拿大 卫生部 消费品召回", "url": "https://recalls-rappels.canada.ca/en"},
+    "AUC": {"name": "澳大利亚 竞争与消费者委员会 消费品召回 (ACCC，数据来自 OECD GlobalRecalls)", "url": "https://globalrecalls.oecd.org"},
+    "KRC": {"name": "韩国 国家技术标准院 产品召回 (KATS，数据来自 OECD GlobalRecalls)", "url": "https://globalrecalls.oecd.org"},
 }
-INTL = ("JP", "EU", "KR", "SG", "CPSC", "AU", "UK", "CA")
+# sources collected but not shown yet: the live site leaves them out until they are approved;
+# the preview workflow sets SHOW_PENDING=1 to show them
+PENDING = () if os.environ.get("SHOW_PENDING") else ("AUC", "KRC")
+INTL = ("JP", "EU", "KR", "SG", "CPSC", "AU", "UK", "CA", "AUC", "KRC")
 
 
 def apply_reviews(r, tt, firm_zh):
@@ -67,7 +72,8 @@ def apply_intl(r, tt):
     if (f"{k}_product", po) in tt:
         zh, st = tt[(f"{k}_product", po)]
         r["product"] = zh; machine |= st == "machine"; hit = True
-    do = {"EU": r.get("subj"), "SG": r.get("sgd"), "CPSC": r.get("cpscd"), "AU": r.get("aur"), "UK": r.get("ukd"), "CA": r.get("ukd")}.get(r["src"], r.get("vio"))
+    do = {"EU": r.get("subj"), "SG": r.get("sgd"), "CPSC": r.get("cpscd"), "AU": r.get("aur"), "UK": r.get("ukd"), "CA": r.get("ukd"),
+          "AUC": r.get("ukd"), "KRC": r.get("ukd")}.get(r["src"], r.get("vio"))
     if do and (f"{k}_detail", do) in tt:
         zh, st = tt[(f"{k}_detail", do)]
         r["detail"] = zh; machine |= st == "machine"; hit = True
@@ -130,7 +136,7 @@ def _short(r):
 def run(out_dir):
     cols = "id,src,pub_date,grp,ind,product,product_orig,problems,detail,legal_limit,quantity,firm,importer,lab_tested,entry_no,action,url,machine_translated"
     cols += ",ntype,note,fdalab:raw->>FDASampleAnalysis,privlab:raw->>PrivateLabAnalysis,fei:raw->>FEINumber,ind0:raw->>IndustryCodeDescription,vio:raw->>violation,subj:raw->summary->>subject,sgdanger:raw->>danger,sgdesc:raw->>description,sgpic:raw->pictures,cpscd:raw->>_detail_src,cpscimg:raw->Images,aur:raw->>reason,og:raw->summary->originCountries,ukd:raw->>_detail_src,ukimg:raw->_img"
-    rows = db.fetch_all(cols)
+    rows = [r for r in db.fetch_all(cols) if r.get("src") not in PENDING]
     tt = {(t["kind"], t["source"]): (t["zh"], t["status"])
           for t in db.fetch_table("term_translations", "kind,source,zh,status", "&order=kind,source")}
     firm_zh = {f["fei"]: f["zh_name"] for f in db.fetch_table("firm_names", "fei,zh_name", "&order=fei")}
@@ -151,6 +157,8 @@ def run(out_dir):
                            ("CPSC", "cpscd", "_detail_src"), ("CPSC", "cpscimg", "Images"), ("AU", "aur", "reason"),
                            ("UK", "ukd", "_detail_src"), ("UK", "ukimg", "_img"),
                            ("CA", "ukd", "_detail_src"), ("CA", "ukimg", "_img"),
+                           ("AUC", "ukd", "_detail_src"), ("AUC", "ukimg", "_img"),
+                           ("KRC", "ukd", "_detail_src"), ("KRC", "ukimg", "_img"),
                            ("EU", "og", "summary"),
                            ("US", "fdalab", "FDASampleAnalysis"), ("US", "privlab", "PrivateLabAnalysis")):
             if r.get(k) is None and r.get("src") == src:
@@ -182,7 +190,7 @@ def run(out_dir):
             r["im"] = ["sg:" + str(i) for i in (r.get("sgpic") or [])][:6]
         elif r.get("src") == "CPSC":
             r["im"] = [x["URL"] for x in (r.get("cpscimg") or []) if (x or {}).get("URL", "").startswith("https://")][:6]
-        elif r.get("src") in ("UK", "CA"):
+        elif r.get("src") in ("UK", "CA", "AUC", "KRC"):
             r["im"] = ["img/" + p for p in (r.get("ukimg") or [])][:6]
         elif r["id"] in imgs:
             r["im"] = ["img/" + x["path"] for x in imgs[r["id"]]]
@@ -195,7 +203,7 @@ def run(out_dir):
     rows += cn
     n_img = images.download_approved(os.path.join(out_dir, "img")) if imgs else 0
     try:  # UK photos (only files not already in the site folder are downloaded)
-        n_img += images.download_uk(os.path.join(out_dir, "img"), [p for r in rows if r.get("src") in ("UK", "CA") for p in (r.get("ukimg") or [])])
+        n_img += images.download_uk(os.path.join(out_dir, "img"), [p for r in rows if r.get("src") in ("UK", "CA", "AUC", "KRC") for p in (r.get("ukimg") or [])])
     except Exception as e:
         print("uk photos skipped:", e)
     by_year, en_year, en_miss = defaultdict(list), defaultdict(list), defaultdict(int)

@@ -12,7 +12,7 @@ import traceback
 import requests
 from datetime import date, timedelta
 
-from . import au, cn_daily, cpsc, db, eu, export, fda_address, firms, hk, holds, images, jp, kr, mt, normalize, sfa, sg, sources, uk, ca
+from . import au, cn_daily, cpsc, db, eu, export, fda_address, firms, hk, holds, images, jp, kr, mt, normalize, oecd, sfa, sg, sources, uk, ca
 
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 
@@ -202,7 +202,43 @@ def run_ca(since_arg, cache):
     db.log_run("CA", len(raw), stored, "ok", f"since={since} pages_opened={len(rows)} skipped_existing={len(have)} regrouped={fixed}")
 
 
+def run_oecd(since_arg, cache):
+    """Australia (ACCC) and Korea (KATS) consumer product recalls of products made in China, from the OECD
+    GlobalRecalls portal. The daily run lists the last 30 days; a backfill (--since) lists everything since
+    that date. Either way at most oecd.MAX_DETAILS records are opened per run (OECD's limit is 1,000), so a
+    long backfill finishes over several runs. Backfills do not use the translation API: their text is
+    translated in tables and imported (see tmp-import), and shows in English until then."""
+    since = since_arg or (date.today() - timedelta(days=30)).isoformat()
+    left = oecd.MAX_DETAILS
+    for src in oecd.COUNTRIES:
+        have = db.ids(src)
+        todo = [x for x in oecd.listing(src, since) if oecd.record_id(src, x["id"]) not in have][:left]
+        left -= len(todo)
+        raw = []
+        for x in todo:
+            try:
+                rec = oecd.detail(x["uri"])
+                if rec.get("id") and rec.get("date"):
+                    raw.append(rec)
+            except Exception as e:
+                print(f"  {src} {x.get('id')}: {type(e).__name__}: {e}"[:200], flush=True)
+        stored = 0
+        for i in range(0, len(raw), 200):
+            part = raw[i:i + 200]
+            if since_arg:
+                kp, kd = cache.get(f"{src.lower()}_product", {}), cache.get(f"{src.lower()}_detail", {})
+                tr = lambda r: {"product": kp.get(oecd.product_text(r)), "detail": kd.get(oecd.detail_text(r))}
+            else:
+                tr = mt.prepare(src, part, oecd.product_text, oecd.detail_text, cache)
+            recs = list({x["id"]: x for x in (oecd.normalize(src, r, tr(r), uk.problems_text) for r in part)}.values())
+            stored += db.upsert(recs)
+            print(f"  {src}: {stored} records stored", flush=True)
+        db.log_run(src, len(raw), stored, "ok", f"since={since} listed_new={len(todo)} have={len(have)}")
+
+
 def run_intl(key, since_arg, cache):
+    if key == "oecd":
+        return run_oecd(since_arg, cache)
     if key == "uk":
         return run_uk(since_arg, cache)
     if key == "ca":
@@ -231,7 +267,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", help="backfill start date YYYY-MM-DD")
     ap.add_argument("--export-only", action="store_true")
-    ap.add_argument("--skip", nargs="*", default=[], help="sources to skip: tw us jp eu kr sg sfa cpsc au uk ca hk cn holds img firms")
+    ap.add_argument("--skip", nargs="*", default=[], help="sources to skip: tw us jp eu kr sg sfa cpsc au uk ca oecd hk cn holds img firms")
     a = ap.parse_args()
     print("storage:", "Supabase" if db.using_supabase() else "local file")
     failed = False
@@ -278,7 +314,7 @@ def main():
 
         # Japan, EU, Korea
         cache = None
-        for key in ("jp", "eu", "kr", "sg", "sfa", "cpsc", "au", "uk", "ca"):
+        for key in ("jp", "eu", "kr", "sg", "sfa", "cpsc", "au", "uk", "ca", "oecd"):
             if key in a.skip:
                 continue
             try:
@@ -342,6 +378,12 @@ def main():
                 db.log_run("IMG_CA", p, n, "ok", "records checked / photos stored")
             except Exception:
                 db.log_run("IMG_CA", 0, 0, "error", traceback.format_exc())
+            # Australia and Korea records from the OECD portal: photos the portal keeps
+            try:
+                p, n = images.run_oecd()
+                db.log_run("IMG_OECD", p, n, "ok", "records checked / photos stored")
+            except Exception:
+                db.log_run("IMG_OECD", 0, 0, "error", traceback.format_exc())
 
         # AI Chinese names for firms: paused (Nov 2026, not accurate enough). Names already made stay in firm_ai.
         # firms.generate_candidates2() is kept for a later decision.

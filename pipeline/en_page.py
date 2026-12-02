@@ -32,7 +32,8 @@ METHOD = """<section class="method">
         <li><b>US CPSC</b> records are consumer product recalls where the product was made in China (toys, furniture, appliances and more), with official photos, manufacturer, retailers and number sold.</li>
         <li><b>UK</b> records are product safety reports and recalls from the Office for Product Safety and Standards (OPSS) since 2021, only where the origin is stated as China or Hong Kong. They include brand, model, barcode, marketplace item numbers, risk level and photos taken from the PDF reports. Where OPSS's half-yearly enforcement lists name a firm (mostly Chinese online sellers), the firm is added to the record.</li>
         <li><b>Canada</b> records are Health Canada consumer product recalls since 2008 where the page states the product was made in China or Hong Kong. The firm column shows the manufacturer when the page lists one; Canadian importers and distributors are listed separately. Some recalls are joint US CPSC and Health Canada recalls, so the same product can appear under both sources.</li>
-        <li><b>Australia</b> records are the Department of Agriculture's monthly failing food reports (from data.gov.au): food that failed border inspection and was destroyed or re-exported.</li>
+        <li><b>Australia ACCC and Korea KATS</b> consumer product recalls come from the OECD's global recalls portal, <a href="https://globalrecalls.oecd.org" target="_blank" rel="noopener">OECD GlobalRecalls</a>, used with the OECD's permission. The original publishers are the Australian Competition and Consumer Commission (since 2012) and Korea's Agency for Technology and Standards (since 2017); only recalls the portal marks as made in China are included, and Korean records use the English the portal provides. About half of Australian recalls give no country of manufacture, so there are more Chinese-made recalls than shown here. The firm column shows the recalling firm (usually a local importer or retailer); the portal does not name manufacturers.</li>
+        <li><b>Australia (food)</b> records are the Department of Agriculture's monthly failing food reports (from data.gov.au): food that failed border inspection and was destroyed or re-exported.</li>
         <li>A higher count does not mean a higher failure rate. China exports a very large volume of goods; failure rates need to be read against the total number of shipments.</li>
         <li>FDA only publishes firms' English names. A Chinese name is shown only after we have checked it against company registration records; firms found to be deregistered are marked.</li>
         <li>Left colour bar: red is a health or safety hazard (residues, contaminants, microbes, choking, electric shock, fire); orange is additives, materials, hygiene and injury; grey is labelling and paperwork.</li>
@@ -109,8 +110,8 @@ PAIRS = [
      '$("month-note").textContent = "Showing " + range.from + " to " + range.to + ". The current month is still being updated.";'),
     ("""'<p class="small">没有符合条件的记录。</p>'""", """'<p class="small">No matching records.</p>'"""),
     ("""'" aria-label="查看产品图片 ' + (i + 1) + '">'""", """'" aria-label="Product photo ' + (i + 1) + '">'"""),
-    ("""+ " · 图片来源：" + (r.src === "SG" ? "欧盟 Safety Gate" : r.src === "CPSC" ? "美国 CPSC" : r.src === "UK" ? "英国 OPSS" : r.src === "CA" ? "加拿大卫生部" : (r.ims || "官方警示页面"));""",
-     """+ " · Photo: " + (r.src === "SG" ? "EU Safety Gate" : r.src === "CPSC" ? "US CPSC" : r.src === "UK" ? "UK OPSS" : r.src === "CA" ? "Health Canada" : (r.ims || "official warning page"));"""),
+    ("""+ " · 图片来源：" + (r.src === "SG" ? "欧盟 Safety Gate" : r.src === "CPSC" ? "美国 CPSC" : r.src === "UK" ? "英国 OPSS" : r.src === "CA" ? "加拿大卫生部" : r.src === "AUC" ? "OECD GlobalRecalls（澳大利亚 ACCC）" : r.src === "KRC" ? "OECD GlobalRecalls（韩国 KATS）" : (r.ims || "官方警示页面"));""",
+     """+ " · Photo: " + (r.src === "SG" ? "EU Safety Gate" : r.src === "CPSC" ? "US CPSC" : r.src === "UK" ? "UK OPSS" : r.src === "CA" ? "Health Canada" : r.src === "AUC" ? "OECD GlobalRecalls (Australia ACCC)" : r.src === "KRC" ? "OECD GlobalRecalls (Korea KATS)" : (r.ims || "official warning page"));"""),
     ('$("count").textContent = "共 " + fmt(firms.length) + " 家企业，按上榜次数从多到少";', '$("count").textContent = fmt(firms.length) + " firms, most records first";'),
     ("""'<tr><td colspan="7" class="empty">当前筛选条件下没有带企业名的记录。</td></tr>'""", """'<tr><td colspan="7" class="empty">No records with a firm name match the filters.</td></tr>'"""),
     ("""var zh = g.zh && g.zh !== g.name ? esc(g.zh) : g.zh ? "（原名即中文）" : g.fh ? "" : '<span class="todo">待核实</span>';""",
@@ -165,11 +166,12 @@ PAIRS = [
     ("""(r.f ? '<span class="small">品牌：</span>' + esc(r.f) : '<span class="small">品牌未公开</span>')""",
      """(r.f ? '<span class="small">Brand: </span>' + esc(r.f) : '<span class="small">brand not published</span>')"""),
     ("""r.src === "EU" ? '<span class="small">欧盟不公开企业名</span>'""", """r.src === "EU" ? '<span class="small">the EU does not publish firm names</span>'"""),
-    ("""(r.src === "CA" ? "未列出生产商" : "企业未公开")""", """(r.src === "CA" ? "manufacturer not listed" : "firm not published")"""),
+    ("""(r.src === "CA" ? "未列出生产商" : r.src === "UK" ? "企业未公开" : "未公布生产商")""", """(r.src === "CA" ? "manufacturer not listed" : r.src === "UK" ? "firm not published" : "manufacturer not published")"""),
     ("""'<div class="small">' + esc(r.fz || "")""", """'<div class="small">' + (r.fz ? "Chinese name: " + esc(r.fz) : "")"""),
     ("""(r.fh ? '<span class="gone">香港</span>' : "")""", """(r.fh ? '<span class="gone">Hong Kong</span>' : "")"""),
     ("""(r.fd ? '<span class="gone">已注销</span>' : "")""", """(r.fd ? '<span class="gone">deregistered</span>' : "")"""),
-    ("""(r.src === "UK" ? "英国销售商：" : r.src === "CA" ? "进口/经销商：" : "进口商：")""", """(r.src === "UK" ? "UK seller: " : r.src === "CA" ? "Importer/distributor: " : "Importer: ")"""),
+    ("""(r.src === "UK" ? "英国销售商：" : r.src === "CA" ? "进口/经销商：" : r.src === "AUC" || r.src === "KRC" ? "召回企业：" : "进口商：")""", """(r.src === "UK" ? "UK seller: " : r.src === "CA" ? "Importer/distributor: " : r.src === "AUC" || r.src === "KRC" ? "Recalling firm: " : "Importer: ")"""),
+    ("""'<div class="small oecd">数据来源：OECD GlobalRecalls</div>'""", """'<div class="small oecd">Data: OECD GlobalRecalls</div>'"""),
     ("""var link = /gdtbt\\.org\\.cn/.test(r.u || "") ? "广东平台月报" : LINK[r.src] || "原文";""", """var link = LINK[r.src] || "Notice";"""),
     ('data-k="日期"', 'data-k="Date"'),
     ('data-k="来源"', 'data-k="Source"'),
@@ -201,15 +203,16 @@ PAIRS = [
 # whole lines starting with these (after indentation) are replaced
 LINES = {
     "var SRC = [": 'var SRC = ' + json.dumps(list(en.SOURCES)) + ';',
-    "var SRC_NAME = {": 'var SRC_NAME = { US: "US FDA", EU: "EU RASFF", SG: "EU Safety Gate", SFA: "Singapore", CPSC: "US CPSC", UK: "UK", CA: "Canada", AU: "Australia" };',
-    "var SRC_FULL = {": 'var SRC_FULL = { US: "US FDA", EU: "EU RASFF", SG: "EU Safety Gate", SFA: "Singapore Food Agency", CPSC: "US CPSC", UK: "UK OPSS", CA: "Health Canada", AU: "Australia agriculture" };',
-    "var LINK = {": 'var LINK = { US: "FDA firm profile", EU: "RASFF notice", SG: "Safety Gate notice", SFA: "SFA notice", CPSC: "CPSC notice", UK: "OPSS notice", CA: "Recall notice", AU: "Report" };',
+    "var SRC_NAME = {": 'var SRC_NAME = { US: "US FDA", EU: "EU RASFF", SG: "EU Safety Gate", SFA: "Singapore", CPSC: "US CPSC", UK: "UK", CA: "Canada", AUC: "Australia ACCC", KRC: "Korea KATS", AU: "Australia" };',
+    "var SRC_FULL = {": 'var SRC_FULL = { US: "US FDA", EU: "EU RASFF", SG: "EU Safety Gate", SFA: "Singapore Food Agency", CPSC: "US CPSC", UK: "UK OPSS", CA: "Health Canada", AUC: "Australia ACCC", KRC: "Korea KATS", AU: "Australia agriculture" };',
+    "var LINK = {": 'var LINK = { US: "FDA firm profile", EU: "RASFF notice", SG: "Safety Gate notice", SFA: "SFA notice", CPSC: "CPSC notice", UK: "OPSS notice", CA: "Recall notice", AUC: "ACCC notice", KRC: "KATS notice", AU: "Report" };',
     "var L10N = {};": "var L10N = " + json.dumps(en.LABELS, ensure_ascii=False) + ";",
 }
 
 SRC_OPTIONS = ('<select id="f-src"><option value="">All</option><option value="US">US FDA</option><option value="EU">EU RASFF (food)</option>'
                '<option value="SG">EU Safety Gate (non-food)</option><option value="CPSC">US CPSC (consumer products)</option>'
                '<option value="UK">UK OPSS (non-food)</option><option value="CA">Health Canada (consumer products)</option>'
+               '<option value="AUC">Australia ACCC (consumer products)</option><option value="KRC">Korea KATS (consumer products)</option>'
                '<option value="AU">Australia (food)</option><option value="SFA">Singapore Food Agency</option></select>')
 
 HEAD_EXTRA = (f'<link rel="alternate" hreflang="zh-CN" href="{URL}/">\n<link rel="alternate" hreflang="en" href="{URL}/en/">\n'

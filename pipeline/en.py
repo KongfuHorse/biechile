@@ -6,7 +6,7 @@ English page shows them through LABELS. Actions and notes are built in Chinese f
 turned back into English with PHRASES."""
 import re
 
-SOURCES = ("US", "SG", "EU", "UK", "CA", "CPSC", "AU", "SFA")
+SOURCES = ("US", "SG", "EU", "UK", "CA", "CPSC", "AU", "SFA", "AUC", "KRC")
 
 SOURCES_EN = {
     "US": {"name": "US FDA import refusals", "url": "https://datadashboard.fda.gov/oii/cd/imprefusals.htm"},
@@ -18,6 +18,8 @@ SOURCES_EN = {
            "url": "https://www.agriculture.gov.au/biosecurity-trade/import/goods/food/inspection-testing/failing-food-reports"},
     "UK": {"name": "UK Office for Product Safety and Standards reports and recalls (OPSS)", "url": "https://www.gov.uk/product-safety-alerts-reports-recalls"},
     "CA": {"name": "Health Canada consumer product recalls", "url": "https://recalls-rappels.canada.ca/en"},
+    "AUC": {"name": "Australia ACCC consumer product recalls (data from OECD GlobalRecalls)", "url": "https://globalrecalls.oecd.org"},
+    "KRC": {"name": "Korea KATS product recalls (data from OECD GlobalRecalls)", "url": "https://globalrecalls.oecd.org"},
 }
 
 # category, problem type and notice type: Chinese code -> English label shown on the page
@@ -74,7 +76,7 @@ PHRASES = {
     "海关监管中": "under customs control", "批次/日期": "Batch/date", "临时禁止销售": "Temporary sales ban",
     "北爱尔兰环境卫生部门": "Northern Ireland Environmental Health", "改作饲料": "Use as feed",
     "非成员国官方检查": "Official control in a non-member country", "加贴警示标签": "Warning labels added", "食物中毒": "Food poisoning",
-    "加贴标签": "Labels added", "邮政编码": "Postcode", "生产日期": "Production date",
+    "加贴标签": "Labels added", "邮政编码": "Postcode", "认证编号": "Certification no.", "生产日期": "Production date",
     "新加坡食品局已撤销召回": "SFA withdrew the recall", "检测方法导致假阳性": "the test method gave a false positive",
     "产品已恢复销售": "the product is back on sale", "消费者可继续食用": "consumers can continue to eat it", "更新": "updated",
     "召回已撤销": "Recall withdrawn", "英国驾驶员和车辆标准局": "Driver and Vehicle Standards Agency", "修改说明书": "Instructions revised",
@@ -218,6 +220,7 @@ def detail(r):
     if s == "SFA":
         return SFA_EN.get(r.get("detail") or "")
     orig = {"EU": r.get("subj"), "SG": r.get("sgd"), "CPSC": r.get("cpscd"), "UK": r.get("ukd"), "CA": r.get("ukd"),
+            "AUC": r.get("ukd"), "KRC": r.get("ukd"),
             "AU": r.get("aur")}.get(s)
     return (orig or "").strip() or None
 
