@@ -231,6 +231,7 @@ def build(site_dir):
     s = s.replace('--font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;', '--font-body: "Noto Sans", system-ui, sans-serif;', 1)
     s = s.replace("</style>", "h1 .h-en { font-family: var(--font-display); font-size: 34px; font-weight: 700; margin-right: 12px; }\n</style>", 1)
     s = re.sub(r"<h1>.*?</h1>", lambda m: H1, s, count=1, flags=re.S)
+    s = s.replace('<a class="fb-link" href="/en/" hreflang="en" lang="en">English</a>', "", 1)
     s = s.replace('<a class="fb-link" href="/feedback.html">反馈</a>', '<a class="fb-link" href="/" hreflang="zh-CN" lang="zh-CN">中文</a>', 1)
     s = re.sub(r'<p class="lede">.*?</p>', lambda m: f'<p class="lede">{LEDE}</p>', s, count=1, flags=re.S)
     s = re.sub(r'<select id="f-src">.*?</select>', lambda m: SRC_OPTIONS, s, count=1, flags=re.S)
