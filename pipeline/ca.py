@@ -39,6 +39,23 @@ CATEGORY_BY_NAME = {  # broad categories: product-name rules first, then this
     "children's products": "儿童用品", "childrens' products": "儿童用品", "childrens products": "儿童用品",
     "sports/fitness": "运动休闲用品", "tools and electrical products": "电器", "electrical products": "电器",
 }
+NAME_RULES = [  # Canada only: product-name rules for records still in 其他非食品; first match wins
+    (r"\bblinds?\b|\bshades?\b|window covering|zebra", "其他非食品"),  # 窗帘百叶：保持不变
+    ('\\bvapes?\\b|e-?cig|electronic cigarette|pod (kit|system)|refill device|vaporizer|\\bpuffs\\b', '烟草'),  # 电子烟
+    ('ladder|step stool|\\bstep\\b.*fold out|stepit', '机械工具'),  # 梯子凳子
+    ('fire ?pits?|fire ?bowl|firebowl|fireplace|fire box|tabletop fire|barbecue|bbq|hibachi|camp(ing)? stoves?|\\btents?\\b|tree ?stands?|treestand|climbing stick|outdoor cooking|smoker', '运动休闲用品'),  # 火盆烧烤露营
+    ('bedside sleeper|cradle|child (safety|restraint)|restraint systems for child|playpen|playard|snuga|jumper|sensory swing|nursing pillow|sling carrier|sleepers?\\b|high ?chairs?|\\bbaby\\b|napper|loveys|bibs|for babies|self-feeding', '儿童用品'),  # 婴幼儿用品
+    ('magnet|buckyballs|neocube|magnetic putty|radio controlled|remote ecx|r/c\\b|helicopter|silly string|foam (pattern )?rollers|maraca|shaker instrument|ride-on|playset|busy (board|house)|pounding game|chess|fishing game|ball run|bead maze|science kit|slot car|play tent|playhouse|activity (loops|gym)|speed cube|squeezy|slap watch|\\btoys?\\b(?! laser)', '玩具'),  # 遥控车及其他玩具
+    ('mirror|vase|menorah|tealight|tea light|candle|poinsettia|christmas tree|pre-lit|ornament|sculpture|snowman|santa|\\bdécor|\\bdecor\\b|decorative|wall plates?|jubilee|snow ?globes?|figurines?|charms?\\b|scentsy', '装饰品'),  # 装饰摆件
+    ('(?<!fish )\\bbowls?\\b|\\bdish(es)?\\b|plates?\\b|pitcher|tumbler|mug|teacup|teapot|tea set|coffee|espresso|brewer|blade grinder|waffle|wafflizer|panini|sandwich maker|popcorn|dehydrator|roaster|baking|glass lids?|straws?\\b|spoons?\\b|salad|nut chopper|garlic|pizza wheel|canning|food (storage|container)|mixer|hot drink|water dispenser|wine|juicer|ice maker|bread maker|cocktail|pepper mill|crawfish|beer glass|whiskey|cooktop|gas ranges?', '厨房用品'),  # 厨房餐具
+    ('\\bmounts?\\b|hitch|clamp|anchor|transmission jacks?|swivel jack|jack stand|hoist|railing', '机械工具'),  # 五金安装件
+    ('smoke (alarm|detector)|carbon monoxide|co (alarm|detector)|\\bdetectors?\\b|\\balarms?\\b|thermostat|timer|surge|inverter|adapt[eo]r|power (supply|supplies|pack|conditioner|bank|station)|powerbank|multimeter|clamp meter|printer|fax|television|\\btv\\b|notebook|computer|(zone|flash|channel[^,]*) receivers?|audio|subwoofer|amplifier|headset|earphone|phone(?! case)|garbage disposal|washer|heat pump|air condition|steam (cleaner|mop)|steam shot|laminator|zapper|insect killer|wall switch|nite ?lites?|night ?light|bulbs?\\b|light(ing)? (fixture|track)|heated|heating|rug warmer|hand warmers?|air purifier|ethernet|charg|doorbell|record player|flashlight|torch|smart plug|batter(y|ies)|massage|clippers?|3d printer', '电器'),  # 家用电器电子
+    ('nailer|snow blower|compressor|sander|heat gun|stud sensor|blower|lopper|hand truck|dust collector|glue gun|surface cleaner|drywall|machete|sheath|hammer\\b|log splitter|tiller|lathe|hose|sprayer', '机械工具'),  # 工具
+    ('air rifle|gyms?\\b|dumbbell|barbell|bikes?\\b|skates?|snorkel|paddle|zipline|swing (set|seat|frame)s?|cooler|wagon|stadium seat|air horn|whispbar|basketball|swiss ball|resistance band|unicycle|\\batvs?\\b|\\brovs?\\b|\\butvs?\\b|off-road|golf cart|jumping rope|skipping rope|dive sticks?|wakeboard', '运动休闲用品'),  # 运动健身
+    ('(?<!wheel)chair|armchair|rocker|glider|dining set|bistro set|workstation|\\bdesks?\\b|quickstand|patio (set|collection)|gazebo|umbrella|hammock|foot ?rest|ottoman|\\bbench(es)?\\b|chaise|swing with canopy', '家具'),  # 家具户外家具
+    ('\\brugs?\\b|bath mat|cheesecloth|chamois|yarn|blankets?|\\bthrows?\\b|socks|sweater|scarves|\\bhats?\\b|court pumps', '服装纺织'),  # 地毯纺织
+    ('razor|eyelash|waxing|minoxidil|hair (growth|regrowth|generation)|numbing|essential oil|hair styler|hot air brush|anesthetic', '化妆品'),  # 个人护理
+]
 ISSUE = [  # Health Canada's own hazard labels -> site problem types
     (r"fire|burn|flammab|overheat|explos", "火灾/烧伤"), (r"electric", "触电"), (r"chok|strangul|suffocat|entangl", "窒息/勒颈"),
     (r"chemical|toxic|lead|phthalat", "化学有害物"), (r"fall|injur|lacerat|physical|entrap|crush|pinch|tip", "受伤"),
@@ -292,6 +309,8 @@ def normalize(r, tr, rules):
     grp = CATEGORY.get(c) or _group_by_name(r)
     if grp == "其他非食品" and c in CATEGORY_BY_NAME:
         grp = CATEGORY_BY_NAME[c]
+    if grp == "其他非食品":
+        grp = next((g for pat, g in NAME_RULES if re.search(pat, product_text(r), re.I)), grp)
     return {
         "id": f"CA-{r['nid']}", "src": "CA", "pub_date": r["date"], "insp_date": None, "grp": grp, "ind": "",
         "ntype": "召回", "product": tr.get("product") or product_text(r), "product_orig": product_text(r),
