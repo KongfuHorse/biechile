@@ -266,6 +266,52 @@ def run_uk(limit=600):
     return opened, stored
 
 
+def to_webp(data):
+    from PIL import Image
+    img = Image.open(io.BytesIO(data))
+    img = img.convert("RGB")
+    img.thumbnail((1000, 1000))
+    buf = io.BytesIO()
+    img.save(buf, "WEBP", quality=80)
+    return buf.getvalue()
+
+
+def run_ca(limit=600):
+    """Canada records: download the product photos linked from the recall page, store them under
+    ca/<record id>/ and put the paths in raw._img ([] when there are none), so each record is done once."""
+    if not db.using_supabase():
+        return 0, 0
+    from . import ca
+    todo = db.fetch_table("records", "id,raw", "&src=eq.CA&raw->_img=is.null&order=pub_date.desc")[:limit]
+    done = stored = 0
+    for rec in todo:
+        raw = rec["raw"] or {}
+        paths, failed = [], False
+        for i, url in enumerate((raw.get("images") or [])[:6]):
+            try:
+                r = ca.S.get(url, timeout=60)
+                if r.status_code in (429,) or r.status_code >= 500:
+                    failed = True
+                    break
+                if not r.ok:
+                    continue
+                path = f"ca/{rec['id']}/{len(paths) + 1}.webp"
+                upload(path, to_webp(r.content))
+                paths.append(path)
+            except requests.RequestException:
+                failed = True
+                break
+            except Exception as e:  # not an image
+                print(f"  CA photo error {rec['id']}: {type(e).__name__}: {e}"[:200], flush=True)
+        if failed:
+            continue  # try again next run
+        db.update(rec["id"], {"raw": {**raw, "_img": paths}})
+        done += 1
+        stored += len(paths)
+    print(f"  CA photos: {done} records done, {stored} photos stored", flush=True)
+    return done, stored
+
+
 def download_uk(target_dir, paths):
     """Copy UK photos into the site. Files already there (kept between runs by the workflow cache) are skipped."""
     import os

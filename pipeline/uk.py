@@ -195,8 +195,11 @@ PROB_RULES = [  # (type, pattern) on the English hazard text; order in the text 
 
 
 def problems(r):
-    """Problem types from the hazard text. Falls back to 标签 (marking/instructions only) or 其他."""
-    text = _clean(r["hazard"])
+    return problems_text(_clean(r["hazard"]))
+
+
+def problems_text(text):
+    """Problem types from an English hazard text (also used for Canada). Falls back to 标签 or 其他."""
     if re.search(r"button batter", text, re.I):  # 'chemical burns' from swallowed button cells is not a chemical-content problem
         text = re.sub(r"chemical (burn|risk|hazard)s?", "burn", text, flags=re.I)
     hits = []
