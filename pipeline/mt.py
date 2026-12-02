@@ -177,7 +177,7 @@ NONFOOD_TYPES = {
     "标签": "missing warnings or labels, instructions",
     "其他": "none of the above",
 }
-NONFOOD_SRCS = ("CPSC", "UK", "CA")
+NONFOOD_SRCS = ("CPSC", "UK", "CA", "AUC", "KRC")
 SRC_LANG = {"JP": "Japanese (from Japan's Ministry of Health border inspection records)",
             "EU": "English or another EU language (from the EU RASFF food alert system)",
             "KR": "Korean (from Korea's Ministry of Food and Drug Safety import inspection records)",
@@ -192,7 +192,12 @@ SRC_LANG = {"JP": "Japanese (from Japan's Ministry of Health border inspection r
                   "any incidents or injuries reported; translate all of it)",
             "SG": "English (from the EU Safety Gate alert system for dangerous non-food products such as toys, "
                   "electrical appliances, cosmetics and children's products; the product field has the product type "
-                  "and the product name, separated by |)"}
+                  "and the product name, separated by |)",
+            "AUC": "English (from Australian Competition and Consumer Commission consumer product recalls, via the OECD "
+                   "GlobalRecalls portal; the problem text describes the hazard; translate all of it)",
+            "KRC": "English (Korea's Agency for Technology and Standards product recalls, in the English given on the "
+                   "OECD GlobalRecalls portal; the problem text describes the hazard and whether injuries were reported; "
+                   "translate all of it)"}
 
 
 def translate_items(src, items):
