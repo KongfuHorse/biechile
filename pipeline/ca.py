@@ -182,11 +182,10 @@ def parse(html, url, row=None):
     m = re.search(r"\bRA-\d+\b", "\n".join(L))
     if m:
         ident = m.group(0)
-    if product.lower().strip(" :") in ("upc", "model", "model number", "size", "description", "item", "sku", "colour", "color", "lot"):
+    if _is_header(product):
         product = ""  # a table header cell, not the summary line
     if not product:
-        product = re.sub(r"^.*?\brecalls?\s+", "", title, flags=re.I) if re.search(r"\brecalls?\s", title, re.I) else title
-        product = re.sub(r"\s+(recalled|due to)\b.*$", "", product, flags=re.I).strip() or title
+        product = _name_from_title(title)
     return {
         "nid": (row or {}).get("NID") or re.sub(r"\D", "", ident), "url": url, "title": title,
         "product": product, "category": cat or (row or {}).get("Category", ""),
@@ -243,7 +242,25 @@ def fetch(rows, skip=(), pause=0.15):
     return out
 
 
+_HDR = (r"(upc|sku|item|items|model|models|catalogue|catalog|product|products|batch|lots?|serial|manufactur\w*|"
+        r"production|dates?|codes?|numbers?|no\.?|#|dimensions?|sizes?|colou?rs?|description|style|wal-mart|walmart|"
+        r"canada|and|or|/|of|name|units?|affected)")
+
+
+def _is_header(s):
+    """A table header cell such as "UPC Number" or "SKU / Item Number", not a product name."""
+    return bool(re.match(rf"^\s*{_HDR}(\s*{_HDR})*\s*:?\s*$", s or "", re.I))
+
+
+def _name_from_title(title):
+    t = re.sub(r"^.*\brecalls?\s+(of\s+)?", "", title, flags=re.I) if re.search(r"\brecalls?\s", title, re.I) else title
+    return re.sub(r"\s+(recalled|due to)\b.*$", "", t, flags=re.I).strip() or title
+
+
 def product_text(r):
+    """Stored pages parsed before the header check get their name from the title here."""
+    if _is_header(r["product"]):
+        return _name_from_title(r["title"])
     return r["product"] or r["title"]
 
 
