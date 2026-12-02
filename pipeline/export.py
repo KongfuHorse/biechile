@@ -227,7 +227,7 @@ def run(out_dir):
     meta = {
         "built": date.today().isoformat(),
         "from": min(str(r["pub_date"]) for r in rows), "to": max(str(r["pub_date"]) for r in rows),
-        "years": {y: len(by_year[y]) for y in years}, "sources": SOURCES,
+        "years": {y: len(by_year[y]) for y in years}, "sources": {k: v for k, v in SOURCES.items() if k not in PENDING},
         "fa": alias,  # the site merges these firm keys in the firm ranking and hold tags
     }
     with open(os.path.join(out_dir, "data", "meta.json"), "w", encoding="utf-8") as f:
@@ -258,7 +258,7 @@ def export_en(out_dir, en_year, alias):
             json.dump(en_year[y], f, ensure_ascii=False, separators=(",", ":"))
     dates = [r["d"] for v in en_year.values() for r in v]
     meta = {"built": date.today().isoformat(), "from": min(dates), "to": max(dates),
-            "years": {y: len(en_year[y]) for y in years}, "sources": en.SOURCES_EN, "fa": alias}
+            "years": {y: len(en_year[y]) for y in years}, "sources": {k: v for k, v in en.SOURCES_EN.items() if k not in PENDING}, "fa": alias}
     with open(os.path.join(d, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
 
