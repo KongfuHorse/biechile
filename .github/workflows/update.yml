@@ -76,6 +76,7 @@ jobs:
         if: ${{ vars.CF_BEACON_TOKEN != '' }}
         run: |
           sed -i "s|<!-- CF_BEACON -->|<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon='{\"token\": \"${{ vars.CF_BEACON_TOKEN }}\"}'></script>|" site/index.html
+          if [ -f site/en/index.html ]; then sed -i "s|<!-- CF_BEACON -->|<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon='{\"token\": \"${{ vars.CF_BEACON_TOKEN }}\"}'></script>|" site/en/index.html; fi
 
       - name: Stop if no data was exported (keeps the old site online)
         run: test -f site/data/meta.json

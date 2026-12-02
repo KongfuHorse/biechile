@@ -393,6 +393,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   var LINK = { US: "FDA 企业档案", TW: "TFDA 原文", JP: "厚生劳动省原表", EU: "RASFF 原文", KR: "食药处原文", SG: "Safety Gate 原文", SFA: "食品局原文", CPSC: "CPSC 原文", UK: "OPSS 原文", CA: "加拿大原文", AU: "澳大利亚原表", CN: "总局通报原文", SZ: "深圳市局原文", HK: "食安中心原文" };
   var SG_IMG = "https://ec.europa.eu/safety-gate-alerts/public/api/notification/";
   var PER = 30;
+  var L10N = {};  // English page only: Chinese category, problem and notice-type codes -> labels (pipeline/en_page.py fills it)
   var all = [], meta = null, view = [], fuzzy = false, page = 1, tab = "list", firms = [], firmPage = 1, brandPage = 1, holdPage = 1, cache = {}, range = { from: "", to: "" }, loadToken = 0, holdsAsked = false;
   var holds = null, holdKey = {}, holdSrc = "";
   var HOLD_SRC = ["US", "AU", "JP", "KR"];
@@ -403,6 +404,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   var st = { scope: "food", src: "", grp: "", prob: "", q: "", lab: false, period: "12m" };
 
   function $(id) { return document.getElementById(id); }
+  function T(s) { return L10N[s] || s; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function sev(probs) {
     if (probs.some(function (p) { return CRIT.indexOf(p) > -1; })) return "crit";
@@ -421,7 +423,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   function fillSelect(el, values, label) {
     var cur = el.value;
     el.innerHTML = '<option value="">全部</option>' + values.map(function (v) {
-      return '<option value="' + esc(v[0]) + '">' + esc(v[0]) + " (" + v[1] + ")</option>";
+      return '<option value="' + esc(v[0]) + '">' + esc(T(v[0])) + " (" + v[1] + ")</option>";
     }).join("");
     el.value = values.some(function (v) { return v[0] === cur; }) ? cur : "";
   }
@@ -620,7 +622,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     var max = rows.length ? rows[0][1] : 1;
     $("chart-prob").innerHTML = rows.length ? rows.map(function (p) {
       return '<button type="button" class="bar-row' + (st.prob === p[0] ? " active" : "") + '" data-prob="' + esc(p[0]) + '" aria-pressed="' + (st.prob === p[0]) + '">' +
-        '<span class="lab">' + esc(p[0]) + '</span><span class="bar-track"><span class="bar-fill" style="display:block;width:' + (p[1] / max * 100) + "%;background:" + sevColor(p[0]) + '"></span></span><span class="n">' + p[1] + "</span></button>";
+        '<span class="lab">' + esc(T(p[0])) + '</span><span class="bar-track"><span class="bar-fill" style="display:block;width:' + (p[1] / max * 100) + "%;background:" + sevColor(p[0]) + '"></span></span><span class="n">' + p[1] + "</span></button>";
     }).join("") : '<p class="small">没有符合条件的记录。</p>';
   }
 
@@ -697,7 +699,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
         '<td class="date" data-k="最近一次">' + esc(g.last) + "</td>" +
         '<td data-k="主要问题"><div class="pills">' + g.probs.map(function (p) {
           var c = CRIT.indexOf(p) > -1 ? " crit" : WARN.indexOf(p) > -1 ? " warn" : "";
-          return '<span class="pill prob' + c + '">' + esc(p) + "</span>"; }).join("") + "</div></td></tr>";
+          return '<span class="pill prob' + c + '">' + esc(T(p)) + "</span>"; }).join("") + "</div></td></tr>";
     }).join("");
   }
   var NO_BRAND = /^(not specified|unknown|unbranded|no brand|none|n\/?a|generic|-|—|无|不明|未知)$/i;
@@ -721,7 +723,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   function probPills(list) {
     return list.map(function (p) {
       var c = CRIT.indexOf(p) > -1 ? " crit" : WARN.indexOf(p) > -1 ? " warn" : "";
-      return '<span class="pill prob' + c + '">' + esc(p) + "</span>"; }).join("");
+      return '<span class="pill prob' + c + '">' + esc(T(p)) + "</span>"; }).join("");
   }
   function renderBrands() {
     var brands = buildBrands();
@@ -739,7 +741,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
         '<td class="num" data-k="上榜次数">' + fmt(g.n) + "</td>" +
         '<td data-k="通报来源"><div class="pills">' + g.src.map(function (s) { return '<span class="pill ' + s.toLowerCase() + '">' + (SRC_NAME[s] || s) + "</span>"; }).join("") + "</div></td>" +
         '<td class="date" data-k="最近一次">' + esc(g.last) + "</td>" +
-        '<td data-k="产品类别">' + g.grp.map(esc).join("、") + "</td>" +
+        '<td data-k="产品类别">' + g.grp.map(function (x) { return esc(T(x)); }).join("、") + "</td>" +
         '<td data-k="主要问题"><div class="pills">' + probPills(g.probs) + "</div></td></tr>";
     }).join("");
   }
@@ -829,7 +831,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     $("rows").innerHTML = slice.map(function (r) {
       var probs = r.prob.map(function (p) {
         var c = CRIT.indexOf(p) > -1 ? " crit" : WARN.indexOf(p) > -1 ? " warn" : "";
-        return '<span class="pill prob' + c + '">' + esc(p) + "</span>";
+        return '<span class="pill prob' + c + '">' + esc(T(p)) + "</span>";
       }).join("");
       var det = '<div class="detail">' + esc(r.x) + "</div>";
       if (r.lim) det += '<div class="small">限量：' + esc(r.lim) + "</div>";
@@ -840,11 +842,11 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
       var firm = (r.src === "SG" || r.src === "SFA") ? (r.f ? '<span class="small">品牌：</span>' + esc(r.f) : '<span class="small">品牌未公开</span>') :
         (r.f ? esc(r.f) + holdTags(r.f) : r.src === "EU" ? '<span class="small">欧盟不公开企业名</span>' : r.src === "UK" || r.src === "CA" ? '<span class="small">' + (r.src === "CA" ? "未列出生产商" : "企业未公开") + '</span>' : "") + (r.fz || r.fh ? '<div class="small">' + esc(r.fz || "") + (r.fh ? '<span class="gone">香港</span>' : "") + (r.fd ? '<span class="gone">已注销</span>' : "") + "</div>" : "") + brandLine(r.fb) + noteLine(r.fn) +
         (r.imp ? '<div class="small">' + (r.src === "UK" ? "英国销售商：" : r.src === "CA" ? "进口/经销商：" : "进口商：") + esc(r.imp) + "</div>" : "");
-      var cat = esc(r.grp) + (r.ind && r.ind !== r.grp ? " · " + esc(r.ind) : "");
+      var cat = esc(T(r.grp)) + (r.ind && r.ind !== r.grp ? " · " + esc(r.ind) : "");
       var link = /gdtbt\.org\.cn/.test(r.u || "") ? "广东平台月报" : LINK[r.src] || "原文";
       return '<tr class="sev-' + (r.nt === "召回已撤销" ? "calm" : sev(r.prob)) + '">' +
         '<td class="date" data-k="日期">' + esc(r.d) + "</td>" +
-        '<td data-k="来源"><span class="pill ' + r.src.toLowerCase() + '">' + (SRC_NAME[r.src] || r.src) + "</span>" + (r.nt ? '<div><span class="pill nt' + (r.nt === "召回已撤销" ? " ok" : "") + '">' + esc(r.nt) + "</span></div>" : "") + (r.og && r.og.length ? '<div><span class="pill nt" title="通报列了多个原产国">多国原产（含中国）</span></div>' : "") + "</td>" +
+        '<td data-k="来源"><span class="pill ' + r.src.toLowerCase() + '">' + (SRC_NAME[r.src] || r.src) + "</span>" + (r.nt ? '<div><span class="pill nt' + (r.nt === "召回已撤销" ? " ok" : "") + '">' + esc(T(r.nt)) + "</span></div>" : "") + (r.og && r.og.length ? '<div><span class="pill nt" title="通报列了多个原产国">多国原产（含中国）</span></div>' : "") + "</td>" +
         '<td><div class="prod">' + esc(r.p) + (r.mt ? '<span class="pill mt" title="机器翻译，待人工核对">机翻</span>' : "") + '</div><div class="small">' + cat + "</div>" + thumbs(r) + "</td>" +
         '<td><div class="pills">' + probs + "</div>" + det + "</td>" +
         '<td class="firm" data-k="企业">' + firm + "</td>" +
