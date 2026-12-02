@@ -189,8 +189,13 @@ def parse_notice(url, html, docs):
     text = _text(html)
     title = _title(html)
     date = _date(html, text)
-    if prog == "samr_quality" and date:
-        # pages moved to the new site in 2023 carry the move date; the notice text ends with the real date
+    shown = re.search(r"发布时间[:：]\s*(\d{4})-(\d{2})-(\d{2})", text)
+    if prog == "samr_quality" and shown:
+        # pages moved to the new site in 2023 carry the move date in their meta tags; the page itself still
+        # shows the original publication time
+        date = "-".join(shown.groups())
+    elif prog == "samr_quality" and date:
+        # no publication time on the page: the notice text ends with the date it was signed
         signed = [f"{y}-{int(m):02d}-{int(d):02d}" for y, m, d in re.findall(r"(20\d{2})年(\d{1,2})月(\d{1,2})日", text)]
         signed = [x for x in signed if x <= date]
         if signed:
