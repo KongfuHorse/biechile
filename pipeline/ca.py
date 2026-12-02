@@ -159,6 +159,8 @@ def parse(html, url, row=None):
     m = re.search(r"\bRA-\d+\b", "\n".join(L))
     if m:
         ident = m.group(0)
+    if product.lower().strip(" :") in ("upc", "model", "model number", "size", "description", "item", "sku", "colour", "color", "lot"):
+        product = ""  # a table header cell, not the summary line
     if not product:
         product = re.sub(r"^.*?\brecalls?\s+", "", title, flags=re.I) if re.search(r"\brecalls?\s", title, re.I) else title
         product = re.sub(r"\s+(recalled|due to)\b.*$", "", product, flags=re.I).strip() or title
