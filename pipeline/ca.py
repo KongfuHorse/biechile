@@ -32,6 +32,12 @@ CATEGORY = {  # fallback when the product name gives no group (cpsc.GROUPS)
     "clothing and accessories": "服装纺织", "clothing": "服装纺织", "chemicals": "化学品", "electronics": "电器",
     "appliances": "电器", "tools and accessories": "机械工具", "beauty and personal care": "化妆品",
     "jewellery": "首饰配饰", "furniture and furnishings": "家具",
+    # category names used on pages before about 2020
+    "toys": "玩具", "cosmetics": "化妆品", "clothing and textiles": "服装纺织", "textiles": "服装纺织",
+}
+CATEGORY_BY_NAME = {  # broad categories: product-name rules first, then this
+    "children's products": "儿童用品", "childrens' products": "儿童用品", "childrens products": "儿童用品",
+    "sports/fitness": "运动休闲用品", "tools and electrical products": "电器", "electrical products": "电器",
 }
 ISSUE = [  # Health Canada's own hazard labels -> site problem types
     (r"fire|burn|flammab|overheat|explos", "火灾/烧伤"), (r"electric", "触电"), (r"chok|strangul|suffocat|entangl", "窒息/勒颈"),
@@ -284,6 +290,8 @@ def normalize(r, tr, rules):
         facts.append(f"编号：{r['ident']}")
     c = re.sub(r"^consumer products\s*-\s*", "", (r["category"] or "").lower()).split(" - ")[0].split(",")[0].strip()
     grp = CATEGORY.get(c) or _group_by_name(r)
+    if grp == "其他非食品" and c in CATEGORY_BY_NAME:
+        grp = CATEGORY_BY_NAME[c]
     return {
         "id": f"CA-{r['nid']}", "src": "CA", "pub_date": r["date"], "insp_date": None, "grp": grp, "ind": "",
         "ntype": "召回", "product": tr.get("product") or product_text(r), "product_orig": product_text(r),
