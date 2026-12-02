@@ -191,7 +191,15 @@ def run_ca(since_arg, cache):
         recs = list({x["id"]: x for x in (ca.normalize(r, tr(r), uk.problems_text) for r in part)}.values())
         stored += db.upsert(recs)
         print(f"  CA: {stored} records stored", flush=True)
-    db.log_run("CA", len(raw), stored, "ok", f"since={since} pages_opened={len(rows)} skipped_existing={len(have)}")
+    # backfill runs also re-check category and problem types of stored records (after a rule change)
+    fixed = 0
+    if since_arg:
+        for x in db.fetch_table("records", "id,grp,problems,raw", "&src=eq.CA&order=id"):
+            n = ca.normalize(x["raw"], {}, uk.problems_text)
+            if n["grp"] != x["grp"] or n["problems"] != x["problems"]:
+                db.update(x["id"], {"grp": n["grp"], "problems": n["problems"]})
+                fixed += 1
+    db.log_run("CA", len(raw), stored, "ok", f"since={since} pages_opened={len(rows)} skipped_existing={len(have)} regrouped={fixed}")
 
 
 def run_intl(key, since_arg, cache):
