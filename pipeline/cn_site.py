@@ -7,9 +7,21 @@ name is left out of the row so it is not counted against them.
 import hashlib
 import os
 import re
+from datetime import date, timedelta
 
 from . import db
 
+
+
+def excel_date(v):
+    """A date that the source spreadsheet stored as a day number ("44378" or "44378.0") -> "2021-07-01".
+    Numbers that would fall before 2005 or after today are left as they are: they are batch numbers."""
+    m = re.fullmatch(r"\s*(\d{5})(?:\.0)?\s*", str(v))
+    if m:
+        d = date(1899, 12, 30) + timedelta(days=int(m.group(1)))
+        if date(2005, 1, 1) <= d <= date.today():
+            return d.isoformat()
+    return v
 
 def _glossary(section):
     path = os.path.join(os.path.dirname(__file__), "..", "ref", "glossary.tsv")
@@ -135,7 +147,7 @@ def rows():
             bits.append("被抽样单位：" + c["seller"] + (f"（{c['platform']}）" if c.get("platform") else ""))
         for k, label in (("brand", "商标"), ("spec", "规格"), ("prod_date", "生产日期"), ("origin", "标称原产地")):
             if c.get(k):
-                bits.append(f"{label}：{c[k]}")
+                bits.append(f"{label}：{excel_date(c[k]) if k == 'prod_date' else c[k]}")
         nt = ""
         if upheld:
             bits.append("标签上的企业信息经核实不实，不列企业名。核实结果：" + note)
