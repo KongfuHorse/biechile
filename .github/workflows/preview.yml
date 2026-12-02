@@ -15,7 +15,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python -m pipeline.fda_address 2020-01-01 && mkdir -p out && echo ok > out/done.txt
+      - run: |
+          mkdir -p out/site && cp site/index.html out/site/
+          python -c "
+          from pipeline import export, images
+          images.download_approved = lambda *a, **k: 0
+          images.download_uk = lambda *a, **k: 0
+          export.export_holds = lambda *a, **k: 0
+          export.run('out/site')
+          "
+          rm -rf out/site/img out/site/data/en
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
