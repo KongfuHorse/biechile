@@ -297,7 +297,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
               <select id="f-period"><option value="all">全部</option></select>
             </label>
             <label class="field rec-only" for="f-src">来源
-              <select id="f-src"><option value="">全部</option><option value="US">美国 FDA</option><option value="TW">中国台湾 TFDA</option><option value="JP">日本 厚生劳动省</option><option value="EU">欧盟 RASFF</option><option value="KR">韩国 食药处</option><option value="SG">欧盟 Safety Gate（非食品）</option><option value="SFA">新加坡 食品局</option><option value="CPSC">美国 CPSC（消费品）</option><option value="UK">英国 OPSS（非食品）</option><option value="CA">加拿大 卫生部（消费品）</option><option value="AUC">澳大利亚 ACCC（消费品）</option><option value="KRC">韩国 KATS（消费品）</option><option value="AU">澳大利亚 农业部</option><option value="CN">中国大陆 市场监管总局</option><option value="SZ">深圳市 市场监管局</option><option value="HK">中国香港 食物安全中心</option></select>
+              <select id="f-src"><option value="">全部</option><option value="US">美国 FDA</option><option value="TW">中国台湾 TFDA</option><option value="JP">日本 厚生劳动省</option><option value="EU">欧盟 RASFF</option><option value="KR">韩国 食药处</option><option value="SG">欧盟 Safety Gate（非食品）</option><option value="SFA">新加坡 食品局</option><option value="CPSC">美国 CPSC（消费品）</option><option value="UK">英国 OPSS（非食品）</option><option value="CA">加拿大 卫生部（消费品）</option><option value="AUC" hidden disabled>澳大利亚 ACCC（消费品）</option><option value="KRC" hidden disabled>韩国 KATS（消费品）</option><option value="AU">澳大利亚 农业部</option><option value="CN">中国大陆 市场监管总局</option><option value="SZ">深圳市 市场监管局</option><option value="HK">中国香港 食物安全中心</option></select>
             </label>
             <label class="field rec-only" for="f-grp">类别
               <select id="f-grp"></select>
@@ -366,7 +366,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
         <li>美国 CPSC 是美国消费品安全委员会，本站收录制造国为中国的消费品召回（玩具、家具、电器等），附官方产品照片、制造商、销售渠道和售出数量。</li>
         <li>英国的记录来自英国产品安全与标准办公室（OPSS）的产品安全报告和召回（2021 年起），只收原产地写明为中国或中国香港的产品，原产地"未知"的不收。记录包含品牌、型号、条码、电商平台商品号、风险等级和产品照片，照片取自官方报告附带的 PDF。OPSS 每半年公布执法行动名单，名单里写了企业名的（多为中国网店卖家），本站补进对应记录的企业一栏。</li>
         <li>加拿大的记录来自加拿大卫生部的消费品召回（2008 年起），只收召回页面"产地"一栏写明中国或中国香港制造的产品。页面列出了生产商时，企业一栏显示生产商，加拿大的进口商和经销商另行列出；有的召回由美国 CPSC 和加拿大联合发布，所以同一产品可能在两个来源下各出现一次。</li>
-        <li>澳大利亚消费品和韩国消费品两个来源的数据来自经合组织（OECD）的全球产品召回门户 <a href="https://globalrecalls.oecd.org" target="_blank" rel="noopener">OECD GlobalRecalls</a>，经 OECD 同意获取。原始发布机构分别是澳大利亚竞争与消费者委员会（ACCC，2012 年起）和韩国国家技术标准院（KATS，2017 年起），只收门户标明中国制造的召回。韩国记录使用门户提供的英文版。澳大利亚约有一半召回没有填写制造国，所以实际的中国制造召回比这里多。企业一栏显示召回企业（多为当地进口商或零售商），门户没有公布生产商。</li>
+        <li hidden>澳大利亚消费品和韩国消费品两个来源的数据来自经合组织（OECD）的全球产品召回门户 <a href="https://globalrecalls.oecd.org" target="_blank" rel="noopener">OECD GlobalRecalls</a>，经 OECD 同意获取。原始发布机构分别是澳大利亚竞争与消费者委员会（ACCC，2012 年起）和韩国国家技术标准院（KATS，2017 年起），只收门户标明中国制造的召回。韩国记录使用门户提供的英文版。澳大利亚约有一半召回没有填写制造国，所以实际的中国制造召回比这里多。企业一栏显示召回企业（多为当地进口商或零售商），门户没有公布生产商。</li>
         <li>澳大利亚的记录来自农业部每月公布的进口食品不合格报告（取自澳大利亚政府开放数据网站 data.gov.au），都是口岸检验不合格的货物，已销毁或退回。</li>
         <li>中国大陆的记录来自国家市场监管总局发布的食品安全监督抽检不合格通报（2019 年起），按通报附件逐批收录，含标称生产企业、被抽样单位、检验值和标准值。企业是"标称"的，即产品标签上写的企业。标称企业提出异议并经省级市场监管部门核实认可的，不列企业名，并注明核实结果。问题类型按检验项目自动归类。另收录总局产品质量国家监督抽查（2020 年起）的不合格产品，属非食品。</li>
         <li>深圳的记录来自深圳市市场监督管理局的食品安全抽检通告和产品质量监督抽查通告，只收不合格批次。产品质量抽查的附件只写"不合格"，不写具体项目，网站上列出的是通告正文中该类产品的不合格项目。</li>
