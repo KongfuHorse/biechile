@@ -14,14 +14,20 @@ URL = "https://biechile.com"
 
 H1 = ('<h1><span class="h-en">Biechile</span><span class="h-sub">China Product Recalls &amp; Refusals</span></h1>')
 
-LEDE = ("Notices from regulators around the world about Chinese products refused at the border, recalled or reported "
-        "as unsafe, updated daily. Product names and details are the regulators' own English text; the regulator's "
-        "original notice is always the authority.")
+LEDE = ("Notices from regulators around the world about Chinese products refused at the border, recalled, failed in "
+        "official tests or reported as unsafe, updated daily. Where a regulator publishes in English, product names and "
+        "details are its own English text; other records are translated by AI. The regulator's original notice is always the authority.")
 
 METHOD = """<section class="method">
       <h2>About the data</h2>
       <ul>
-        <li>This English page covers the sources that publish in English. Records from mainland China (SAMR, Shenzhen), Taiwan, Hong Kong, Japan and Korea are on the <a href="/">Chinese page</a> and will be added here once translated.</li>
+        <li>For sources that publish in English, product names and details are the regulators' own English text. Records from Korea (MFDS), Japan, Taiwan, Hong Kong, mainland China (SAMR) and Shenzhen are translated by AI from the Chinese text on our <a href="/">Chinese page</a> and are marked "AI translated". Firm names stay as published. The original notice is always the authority.</li>
+        <li><b>Taiwan</b> records are all results of border sampling inspections. "Food contact materials" means tableware, baking paper, chopping boards and other containers and utensils.</li>
+        <li><b>Japan</b> records are the Ministry of Health, Labour and Welfare's monthly lists of imported food violations: goods that failed testing at a quarantine station.</li>
+        <li><b>Korea (food)</b>: the Ministry of Food and Drug Safety (MFDS) only shows about the last six months of import failures, so we have saved them every day since May 2026. Older Korean records (October 2020 to May 2026) come from the monthly Chinese compilations of MFDS notices by the Guangdong WTO/SPS information platform, and the link goes to that platform's monthly summary. These are second-hand and some months were not published, so there are gaps.</li>
+        <li><b>Mainland China</b> records are the State Administration for Market Regulation's (SAMR) notices of food that failed official sampling inspections (since 2019), one row per failed lot, with the named manufacturer, the place where the sample was taken, the result and the standard. The manufacturer is "named", meaning the firm on the label. Where the named firm objected and the provincial regulator accepted the objection, the firm is not listed and the outcome is noted. Problem types are assigned automatically from the test item. Failed products from SAMR's national product quality spot checks (since 2020, non-food) are also included.</li>
+        <li><b>Shenzhen</b> records are the Shenzhen Administration for Market Regulation's notices of food sampling inspections and product quality spot checks, failed lots only. The product quality notices only say "failed" without the test item, so the items shown are the ones the notice text lists for that kind of product.</li>
+        <li><b>Hong Kong</b> records are the Centre for Food Safety's food alerts and unsatisfactory sample results, only where the origin is stated as the mainland. Samples with no stated origin (mostly vegetables, fruit and cooked food from markets and restaurants) are not included.</li>
         <li><b>US FDA import refusals</b> are recorded per line of an entry; one shipment can have several lines. "Shipments" counts unique entry numbers. Refusal reasons are FDA charge codes with a short English statement; the code in brackets is FDA's own.</li>
         <li id="mel-note"><b>Melamine and Chinese dairy.</b> After the 2008 melamine incident, FDA put Chinese dairy products, dairy ingredients and foods containing dairy under a countrywide import alert (99-30). Such shipments can be detained without examination, and unless the importer provides a third-party lab report showing no melamine, they are refused under "melamine", "poisonous" or "unfit for food". So many FDA refusals that mention melamine were never tested. Even "FDA sampled shipment ✓" is recorded per entry: when one entry carries products from several firms and any one of them was sampled, every line shows ✓, and the public data does not say which product was tested, for what, or with what result.</li>
         <li>An FDA refusal is not always based on a lab test. Many are made on the basis of an import alert, labelling or registration, and FDA's wording is "appears to". The "Testing" column has two lines: "FDA sampled shipment" means FDA sampled this entry (recorded per entry, not per product); "Importer's lab" means the importer submitted results from its own lab.</li>
@@ -172,7 +178,7 @@ PAIRS = [
     ("""(r.fd ? '<span class="gone">已注销</span>' : "")""", """(r.fd ? '<span class="gone">deregistered</span>' : "")"""),
     ("""(r.src === "UK" ? "英国销售商：" : r.src === "CA" ? "进口/经销商：" : r.src === "AUC" || r.src === "KRC" ? "召回企业：" : "进口商：")""", """(r.src === "UK" ? "UK seller: " : r.src === "CA" ? "Importer/distributor: " : r.src === "AUC" || r.src === "KRC" ? "Recalling firm: " : "Importer: ")"""),
     ("""'<div class="small oecd">数据来源：OECD GlobalRecalls</div>'""", """'<div class="small oecd">Data: OECD GlobalRecalls</div>'"""),
-    ("""var link = /gdtbt\\.org\\.cn/.test(r.u || "") ? "广东平台月报" : LINK[r.src] || "原文";""", """var link = LINK[r.src] || "Notice";"""),
+    ("""var link = /gdtbt\\.org\\.cn/.test(r.u || "") ? "广东平台月报" : LINK[r.src] || "原文";""", """var link = /gdtbt\\.org\\.cn/.test(r.u || "") ? "Guangdong monthly report" : LINK[r.src] || "Notice";"""),
     ('data-k="日期"', 'data-k="Date"'),
     ('data-k="来源"', 'data-k="Source"'),
     ("""'<div><span class="pill nt" title="通报列了多个原产国">多国原产（含中国）</span></div>'""", """'<div><span class="pill nt" title="The notification lists several countries of origin">several origins incl. China</span></div>'"""),
@@ -203,9 +209,9 @@ PAIRS = [
 # whole lines starting with these (after indentation) are replaced
 LINES = {
     "var SRC = [": 'var SRC = ' + json.dumps(list(en.SOURCES)) + ';',
-    "var SRC_NAME = {": 'var SRC_NAME = { US: "US FDA", EU: "EU RASFF", SG: "EU Safety Gate", SFA: "Singapore", CPSC: "US CPSC", UK: "UK", CA: "Canada", AUC: "Australia ACCC", KRC: "Korea KATS", AU: "Australia" };',
-    "var SRC_FULL = {": 'var SRC_FULL = { US: "US FDA", EU: "EU RASFF", SG: "EU Safety Gate", SFA: "Singapore Food Agency", CPSC: "US CPSC", UK: "UK OPSS", CA: "Health Canada", AUC: "Australia ACCC", KRC: "Korea KATS", AU: "Australia agriculture" };',
-    "var LINK = {": 'var LINK = { US: "FDA firm profile", EU: "RASFF notice", SG: "Safety Gate notice", SFA: "SFA notice", CPSC: "CPSC notice", UK: "OPSS notice", CA: "Recall notice", AUC: "ACCC notice", KRC: "KATS notice", AU: "Report" };',
+    "var SRC_NAME = {": 'var SRC_NAME = { US: "US FDA", EU: "EU RASFF", SG: "EU Safety Gate", SFA: "Singapore", CPSC: "US CPSC", UK: "UK", CA: "Canada", AUC: "Australia ACCC", KRC: "Korea KATS", AU: "Australia", KR: "Korea", JP: "Japan", TW: "Taiwan", HK: "Hong Kong", CN: "Mainland China", SZ: "Shenzhen" };',
+    "var SRC_FULL = {": 'var SRC_FULL = { US: "US FDA", EU: "EU RASFF", SG: "EU Safety Gate", SFA: "Singapore Food Agency", CPSC: "US CPSC", UK: "UK OPSS", CA: "Health Canada", AUC: "Australia ACCC", KRC: "Korea KATS", AU: "Australia agriculture", KR: "Korea MFDS", JP: "Japan MHLW", TW: "Taiwan FDA", HK: "Hong Kong Centre for Food Safety", CN: "SAMR", SZ: "Shenzhen AMR" };',
+    "var LINK = {": 'var LINK = { US: "FDA firm profile", EU: "RASFF notice", SG: "Safety Gate notice", SFA: "SFA notice", CPSC: "CPSC notice", UK: "OPSS notice", CA: "Recall notice", AUC: "ACCC notice", KRC: "KATS notice", AU: "Report", KR: "MFDS notice", JP: "MHLW list", TW: "TFDA notice", HK: "CFS notice", CN: "SAMR notice", SZ: "Shenzhen notice" };',
     "var L10N = {};": "var L10N = " + json.dumps(en.LABELS, ensure_ascii=False) + ";",
 }
 
@@ -213,10 +219,12 @@ SRC_OPTIONS = ('<select id="f-src"><option value="">All</option><option value="U
                '<option value="SG">EU Safety Gate (non-food)</option><option value="CPSC">US CPSC (consumer products)</option>'
                '<option value="UK">UK OPSS (non-food)</option><option value="CA">Health Canada (consumer products)</option>'
                '<option value="AUC">Australia ACCC (consumer products)</option><option value="KRC">Korea KATS (consumer products)</option>'
-               '<option value="AU">Australia (food)</option><option value="SFA">Singapore Food Agency</option></select>')
+               '<option value="AU">Australia (food)</option><option value="SFA">Singapore Food Agency</option>'
+               '<option value="JP">Japan MHLW (food)</option><option value="KR">Korea MFDS (food)</option><option value="TW">Taiwan FDA (food)</option>'
+               '<option value="HK">Hong Kong CFS (food)</option><option value="CN">Mainland China SAMR</option><option value="SZ">Shenzhen AMR</option></select>')
 
 HEAD_EXTRA = (f'<link rel="alternate" hreflang="zh-CN" href="{URL}/">\n<link rel="alternate" hreflang="en" href="{URL}/en/">\n'
-              '<meta name="description" content="Official notices from regulators in the US, EU, UK, Canada, Australia and Singapore '
+              '<meta name="description" content="Official notices from regulators in the US, EU, UK, Canada, Australia, Singapore, Japan, Korea, Taiwan, Hong Kong and mainland China '
               'about Chinese products refused at the border, recalled or reported as unsafe. Updated daily.">\n')
 
 HAN = re.compile(r"[㐀-鿿]")

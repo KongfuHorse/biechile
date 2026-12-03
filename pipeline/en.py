@@ -4,9 +4,13 @@ Only sources with official English text are included; their product names and de
 originals. Category, problem type and notice type stay as the Chinese codes the page logic uses, and the
 English page shows them through LABELS. Actions and notes are built in Chinese from fixed phrases, so they are
 turned back into English with PHRASES."""
+import json
+import os
 import re
 
-SOURCES = ("US", "SG", "EU", "UK", "CA", "CPSC", "AU", "SFA", "AUC", "KRC")
+SOURCES = ("US", "SG", "EU", "UK", "CA", "CPSC", "AU", "SFA", "AUC", "KRC", "KR", "JP", "TW", "HK", "CN", "SZ")
+# sources whose English is translated from the Chinese site text (pipeline/en_tr.json), not an official original
+TRANSLATED = ("KR", "JP", "TW", "HK", "CN", "SZ")
 
 SOURCES_EN = {
     "US": {"name": "US FDA import refusals", "url": "https://datadashboard.fda.gov/oii/cd/imprefusals.htm"},
@@ -20,6 +24,12 @@ SOURCES_EN = {
     "CA": {"name": "Health Canada consumer product recalls", "url": "https://recalls-rappels.canada.ca/en"},
     "AUC": {"name": "Australia ACCC consumer product recalls (data from OECD GlobalRecalls)", "url": "https://globalrecalls.oecd.org"},
     "KRC": {"name": "Korea KATS product recalls (data from OECD GlobalRecalls)", "url": "https://globalrecalls.oecd.org"},
+    "KR": {"name": "Korea MFDS import food violations", "url": "https://impfood.mfds.go.kr/CFCEE01F01"},
+    "JP": {"name": "Japan MHLW imported food violations", "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/shokuhin/yunyu_kanshi/ihan/index.html"},
+    "TW": {"name": "Taiwan FDA border inspection failures", "url": "https://www.fda.gov.tw/UnsafeFood/UnsafeFood.aspx"},
+    "HK": {"name": "Hong Kong Centre for Food Safety", "url": "https://www.cfs.gov.hk/english/whatsnew/whatsnew_fa/whatsnew_fa.html"},
+    "CN": {"name": "China SAMR product quality spot checks", "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/spcjs/"},
+    "SZ": {"name": "Shenzhen market regulator spot checks", "url": "https://amr.sz.gov.cn/xxgk/qt/ztlm/zdlygk/sygk/spzl_zd/"},
 }
 
 # category, problem type and notice type: Chinese code -> English label shown on the page
@@ -44,7 +54,9 @@ LABELS = {
     "严重风险": "Serious risk", "召回": "Recall", "安全报告": "Safety report", "边境拒绝": "Border rejection",
     "其他风险等级": "Other risk level", "预警通报": "Alert", "信息通报（跟进）": "Information for follow-up",
     "信息通报（关注）": "Information for attention", "其他类型通报": "Other notification", "市场召回": "Market recall",
-    "召回已撤销": "Recall withdrawn",
+    "召回已撤销": "Recall withdrawn", "有异议，未获认可": "Objection not accepted", "标称企业异议成立": "Named firm's objection upheld",
+    "有异议": "Objection raised", "违规样本": "Unsatisfactory sample", "食物警报": "Food alert",
+    "建材装修": "Building and decoration materials", "农资": "Farm inputs",
 }
 
 # fixed Chinese phrases in actions and notes -> English; applied longest first
@@ -229,6 +241,8 @@ def record(r, zh_short):
     """zh_short: the record as written to data/<year>.json. Returns the English record, or None to leave it out."""
     if r.get("src") not in SOURCES:
         return None
+    if r["src"] in TRANSLATED:
+        return record6(zh_short)
     x = detail(r)
     if x is None:
         return None
@@ -241,4 +255,165 @@ def record(r, zh_short):
         e[k] = tr(zh_short.get(k) or "")
     e["mt"] = r["src"] == "SFA"
     e["im"] = [("/" + p) if p.startswith("img/") else p for p in zh_short.get("im") or []]
+    return e
+
+
+# ---- sources translated from the Chinese site text: Korea, Japan, Taiwan, Hong Kong, mainland, Shenzhen ----
+# en_tr.json: kind -> {Chinese text as on the Chinese site -> English}. P product, D detail, L limit, T category,
+# A action (Japan, Hong Kong), N note value. Records whose product or detail has no English yet are left out.
+_TR = None
+
+
+def _tr6():
+    global _TR
+    if _TR is None:
+        _TR = json.load(open(os.path.join(os.path.dirname(__file__), "en_tr.json"), encoding="utf-8"))
+    return _TR
+
+
+_CJK = re.compile(r"[぀-ヿ㐀-鿿가-힯]")
+
+ACT6 = {"国家监督抽查不合格": "Failed national product quality spot check", "监督抽检不合格": "Failed official sampling inspection",
+        "深圳市监督抽检不合格": "Failed Shenzhen official sampling inspection", "深圳市监督抽查不合格": "Failed Shenzhen product quality spot check",
+        "退回或销毁": "Returned or destroyed", "该批不合格产品依规定退运或销毁。": "The lot was returned or destroyed as required.",
+        "该批不合格产品依规定销毁。": "The lot was destroyed as required.", "停售": "Sale stopped", "停售、回收": "Sale stopped and recalled"}
+JP_ACT = {"销毁": "Destroyed", "退回": "Returned", "责令销毁或退回（全部封存）": "Ordered destroyed or returned (entire lot held)",
+          "责令销毁或退回（部分已售出、其余封存中）": "Ordered destroyed or returned (partly sold, rest held)",
+          "责令销毁或退回（部分已消费、其余封存中）": "Ordered destroyed or returned (partly consumed, rest held)",
+          "全部已售出": "All sold", "全部已消费": "All consumed", "全部已销毁": "All destroyed", "全部销毁": "All destroyed",
+          "部分已消费、其余销毁": "Partly consumed, rest destroyed", "部分已消费、其余已召回并销毁": "Partly consumed, rest recalled and destroyed",
+          "部分已售出、其余销毁": "Partly sold, rest destroyed", "部分已售出、部分已销毁、其余封存中": "Partly sold, partly destroyed, rest held",
+          "部分退回、其余销毁": "Partly returned, rest destroyed", "一部退回、残余销毁": "Partly returned, rest destroyed",
+          "一部退回、残销毁": "Partly returned, rest destroyed", "销毁、一部退回": "Destroyed, partly returned",
+          "退回・销毁": "Returned/destroyed", "退回及销毁": "Returned and destroyed", "销毁(焚烧)": "Destroyed (incinerated)", "焚烧": "Incinerated",
+          "第三国輸出": "Exported to a third country", "出口至第三国（中国香港）": "Exported to a third country (Hong Kong, China)",
+          "改作非食用（飼料用）": "Diverted to non-food use (animal feed)", "改作非食用（工業用）": "Diverted to non-food use (industrial)",
+          "用作非食用原料": "Used as non-food raw material", "RPF再生利用": "Recycled as RPF"}
+JP_INSP = {"企业自检": "voluntary inspection", "自主検査": "voluntary inspection", "命令检查": "inspection order", "検査命令": "inspection order",
+           "监测检查": "monitoring inspection", "モニタリング検査": "monitoring inspection", "行政检查": "administrative inspection",
+           "行政検査": "administrative inspection", "指导检查": "guidance inspection", "入境检查": "border inspection"}
+KR_IND = {"加工食品": "Processed food", "农林产品": "Agricultural and forestry products", "水产品": "Fishery products",
+          "食品添加剂": "Food additives", "畜产品": "Livestock products", "健康功能食品": "Health functional foods"}
+NOTE_LABEL = {"规格": "Spec", "被抽样单位": "Sampled at", "生产日期": "Production date", "承检机构": "Testing lab",
+              "标称生产单位所在地": "Stated manufacturer location", "商标": "Trademark", "来源": "Source", "检疫所": "Quarantine station",
+              "出口企业所在省份": "Exporter's province", "备注": "Note", "委托方": "Commissioned by", "处理机关": "Handled by",
+              "异议情况": "Objection", "此日期前最佳": "Best before", "此日期或之前食用": "Use by", "品牌": "Brand", "产品品牌": "Brand",
+              "经销": "Distributor", "分销": "Distributor", "原产地": "Origin", "来源地": "Origin", "标称原产地": "Stated origin",
+              "抽取样本地点": "Sampled at", "淨重": "Net weight", "净重": "Net weight", "重量": "Weight", "容量": "Volume", "包装": "Pack",
+              "进口": "Importer", "入口商": "Importer", "香港进口商/分销商": "Hong Kong importer/distributor", "制造": "Manufacturer",
+              "出品": "Producer", "总经销": "Main distributor", "独家经销商": "Sole distributor", "分装": "Packed by", "加工": "Processed by",
+              "销售": "Seller", "代理": "Agent", "总代理": "Main agent", "监制": "Supervised by", "热线": "Hotline", "网店名称": "Online shop",
+              "稀释剂": "Thinner", "固化剂": "Hardener", "受影响批次的销售时间": "Affected lots sold", "备": "Reserve samples",
+              "备样": "Reserve samples", "尺码": "Size", "高": "Height", "下口": "Bottom opening", "型号": "Model",
+              "输入电压": "Input voltage", "输入功率": "Input power", "输出电压": "Output voltage", "输出电流": "Output current",
+              "直流输出电压": "DC output voltage", "直流输出电流": "DC output current", "加热功率": "Heating power",
+              "USB 模块输 出": "USB module output", "USB 总输出": "USB total output"}
+NOTE_SKIP = {"产品资料如下", "有关产品资料如下", "产品详情如下"}
+# labels whose values are names: kept as written (firm names stay in the original language)
+NOTE_KEEP = {"被抽样单位", "委托方", "经销", "制造", "进口", "出品", "总经销", "分装", "销售", "代理", "监制", "网店名称", "总代理", "分销",
+             "加工", "商标", "品牌", "产品品牌", "香港进口商/分销商", "入口商", "独家经销商", "热线"}
+PROVINCE = {"北京": "Beijing", "天津": "Tianjin", "上海": "Shanghai", "重庆": "Chongqing", "河北": "Hebei", "山西": "Shanxi",
+            "辽宁": "Liaoning", "吉林": "Jilin", "黑龙江": "Heilongjiang", "黑龙": "Heilongjiang", "江苏": "Jiangsu", "浙江": "Zhejiang",
+            "安徽": "Anhui", "福建": "Fujian", "江西": "Jiangxi", "山东": "Shandong", "河南": "Henan", "湖北": "Hubei", "湖南": "Hunan",
+            "广东": "Guangdong", "海南": "Hainan", "四川": "Sichuan", "贵州": "Guizhou", "云南": "Yunnan", "陕西": "Shaanxi", "甘肃": "Gansu",
+            "青海": "Qinghai", "内蒙古": "Inner Mongolia", "内蒙": "Inner Mongolia", "广西": "Guangxi", "西藏": "Tibet", "宁夏": "Ningxia",
+            "新疆": "Xinjiang", "中国台湾": "Taiwan, China", "中国香港": "Hong Kong, China", "中国内地": "Mainland China", "中国": "China",
+            "俄罗斯": "Russia", "土耳其": "Turkey", "美国": "United States", "——": "—"}
+JP_STATION = {"横浜": "Yokohama", "福岡": "Fukuoka", "成田空港": "Narita Airport", "広島": "Hiroshima", "仙台": "Sendai", "大阪": "Osaka",
+              "川崎": "Kawasaki", "名古屋": "Nagoya", "東京": "Tokyo", "神戸二課": "Kobe (2nd division)", "門司": "Moji", "神戸": "Kobe",
+              "関西空港": "Kansai Airport", "那覇": "Naha", "羽田空港": "Haneda Airport", "東京二課": "Tokyo (2nd division)", "小樽": "Otaru",
+              "新潟": "Niigata", "清水": "Shimizu", "長崎": "Nagasaki", "鹿児島": "Kagoshima", "福岡空港": "Fukuoka Airport",
+              "中部空港": "Chubu Airport", "下関": "Shimonoseki", "小松空港": "Komatsu Airport", "千葉": "Chiba", "四日市": "Yokkaichi",
+              "博多": "Hakata", "敦賀": "Tsuruga", "苫小牧": "Tomakomai"}
+
+
+def _place(v):
+    v = v.strip()
+    if v in PROVINCE:
+        return PROVINCE[v]
+    m = re.fullmatch(r"(.+?)(省|市|壮族自治区|回族自治区|维吾尔自治区|自治区)", v)
+    return PROVINCE.get(m.group(1)) if m else None
+
+
+def _date(v):
+    """'2024年1月2日' -> '2024-01-02'; other date spellings are already free of Chinese."""
+    v = re.sub(r"(\d{4})年(\d{1,2})月(\d{1,2})日", lambda m: f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}", v)
+    v = re.sub(r"(\d{4})年(\d{1,2})月", lambda m: f"{m.group(1)}-{int(m.group(2)):02d}", v)
+    return re.sub(r"(\d)[年月]", r"\1", v)
+
+
+def _look(kind, zh):
+    """English for Chinese site text; text with no CJK is returned as it is; None when no translation."""
+    zh = (zh or "").strip()
+    if not zh or not _CJK.search(zh):
+        return zh
+    return _tr6()[kind].get(zh)
+
+
+def _note_part(part, src):
+    m = re.match(r"^\s*([^：︰]{1,14})[：︰](.*)$", part)
+    if not m:
+        return _look("N", part)
+    lab, val = m.group(1).strip(), m.group(2).strip()
+    if lab in NOTE_SKIP:
+        return ""
+    name = NOTE_LABEL.get(lab)
+    if not name:
+        return _look("N", part)
+    if lab in NOTE_KEEP:
+        out = val
+    elif lab in ("标称生产单位所在地", "出口企业所在省份", "标称原产地", "原产地", "来源地"):
+        out = _place(val)
+    elif lab == "检疫所":
+        out = JP_STATION.get(val, val)
+    elif lab == "来源":
+        mm = re.search(r"（(\d{4})年(\d{1,2})月）", val)
+        out = ("Korea MFDS list of violations by Chinese food exports" + (f" ({_MON[int(mm.group(2)) - 1]} {mm.group(1)})" if mm else "")
+               + ", as compiled in Chinese by the Guangdong WTO/SPS platform") if "广东省WTO/SPS" in val else _look("N", val)
+    else:
+        out = _look("N", val)
+        if out is None and lab in ("生产日期", "此日期前最佳", "此日期或之前食用"):
+            out = _date(val)
+    if out is None or _CJK.search(out) and lab not in NOTE_KEEP:
+        return None
+    return f"{name}: {out}"
+
+
+def _act6(src, zh):
+    zh = (zh or "").strip()
+    if not zh:
+        return ""
+    if zh in ACT6:
+        return ACT6[zh]
+    if src == "JP":
+        m = re.fullmatch(r"(.*)（([^（）]+)）", zh, re.S)
+        if m and m.group(1) in JP_ACT:
+            insp = [JP_INSP.get(x.strip()) for x in re.split(r"[、\n]", m.group(2)) if x.strip()]
+            if all(insp):
+                return f"{JP_ACT[m.group(1)]} ({', '.join(insp)})"
+        if zh in JP_ACT:
+            return JP_ACT[zh]
+    out = _look("A", zh)
+    return out if out and not _CJK.search(out) else ""
+
+
+def record6(zh_short):
+    """English record for a translated source; None while its product or detail has no English yet."""
+    s = zh_short
+    src = s["src"]
+    p, x = _look("P", s.get("p")), _look("D", s.get("x"))
+    if not p or x is None:
+        return None
+    e = dict(s)
+    e["p"], e["x"] = p, x
+    e["p0"] = s.get("p0") or "" if src in ("KR", "JP") else ""
+    e["lim"] = _look("L", s.get("lim")) or ""
+    ind = (s.get("ind") or "").strip()
+    e["ind"] = KR_IND.get(ind) or _look("T", ind) or ""
+    e["act"] = _act6(src, s.get("act"))
+    parts = [_note_part(x, src) for x in (s.get("o") or "").split("；") if x.strip()]
+    e["o"] = "; ".join(x for x in parts if x)
+    e["q"] = re.sub(r"\s*公斤", " kg", s.get("q") or "")
+    e["mt"] = True
+    e["im"] = [("/" + i) if i.startswith("img/") else i for i in s.get("im") or []]
     return e
