@@ -140,6 +140,7 @@
 
   <div class="tabs" role="tablist">
     <button type="button" class="on" data-tab="firms" role="tab" aria-selected="true">企业中文名</button>
+    <button type="button" data-tab="suggest" role="tab" aria-selected="false">AI中文名审核 <span id="sugCount" class="small"></span></button>
     <button type="button" data-tab="terms" role="tab" aria-selected="false">翻译核对</button>
     <button type="button" data-tab="images" role="tab" aria-selected="false">产品图片</button>
     <button type="button" data-tab="dupes" role="tab" aria-selected="false">疑似同一企业 <span id="dupeCount" class="small"></span></button>
@@ -176,6 +177,35 @@
       </table>
     </div>
     <div class="pager" id="firmPager"></div>
+  </section>
+
+  <!-- AI中文名审核（只有管理员能看到） -->
+  <section id="tab-suggest" class="card hidden">
+    <div class="help">
+      这里是程序找到的企业中文名候选：先用百度搜英文名找候选中文名，再用企查查查工商登记，自动比对企查查登记的英文名和地址。中文名、信用代码、地址都已经预先填好，可以修改。
+      <ul>
+        <li>点"核实"打开表单，核对无误后点"保存为已核实"，效果和在"企业中文名"页保存一样，审核人记为你。</li>
+        <li>不对的点"驳回"，以后不会再出现在待审核里。</li>
+        <li>可信度"高"：企查查登记的英文名和通报里的英文名一致，地址也对得上；"中"：有出入，要你判断。</li>
+      </ul>
+    </div>
+    <div class="bar">
+      <label class="small" for="sugStatus">显示
+        <select id="sugStatus">
+          <option value="pending">待审核</option>
+          <option value="accepted">已通过</option>
+          <option value="rejected">已驳回</option>
+          <option value="all">全部</option>
+        </select>
+      </label>
+      <span class="muted small" id="sugTotal"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>企业（原文）</th><th>上榜</th><th>最近一次</th><th>AI 候选中文名</th><th>查证</th><th></th></tr></thead>
+        <tbody id="sugRows"></tbody>
+      </table>
+    </div>
   </section>
 
   <!-- 翻译核对 -->
@@ -405,6 +435,7 @@ async function enterApp() {
   applyRole();
   await Promise.all([loadFirms(), isAdmin() ? loadTerms() : null]);
   if (isAdmin()) loadDupes().catch(() => {});   // shows how many pairs are waiting on the tab
+  if (isAdmin()) loadSuggest().catch(() => {});  // shows how many AI names are waiting
   if (isAdmin()) loadFeedback().catch(() => {});
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
 }
@@ -457,9 +488,10 @@ $("pwForm").addEventListener("submit", async e => {
 // ---------- 标签页 ----------
 function showTab(tab) {
   document.querySelectorAll(".tabs button").forEach(x => { x.classList.toggle("on", x.dataset.tab === tab); x.setAttribute("aria-selected", x.dataset.tab === tab); });
-  ["firms", "terms", "images", "dupes", "feedback", "users"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== tab));
+  ["firms", "suggest", "terms", "images", "dupes", "feedback", "users"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== tab));
   if (tab === "feedback") loadFeedback().catch(err => toast(err.message, true));
   if (tab === "dupes") loadDupes().catch(err => toast(err.message, true));
+  if (tab === "suggest") loadSuggest().catch(err => toast(err.message, true));
   if (tab === "images" && !imgLoaded) loadImages().catch(err => toast(err.message, true));
   if (tab === "users") loadUsers().catch(err => toast(err.message, true));
 }
@@ -515,8 +547,9 @@ function renderFirms() {
   }).join("") || `<tr><td colspan="7" class="muted">没有符合条件的企业。</td></tr>`;
 }
 const canEdit = f => isAdmin() || !f.verified_at || f.verified_by === me.username;
-function editorRow(f) {
-  const id = s => `ed-${s}`;
+function editorRow(f, opt) {
+  opt = opt || {};
+  const id = s => `${opt.prefix || "ed"}-${s}`;
   return `<tr class="editor"><td></td><td colspan="6">
     <form class="form-grid" data-save="${esc(f.firm_key)}">
       <label for="${id("zh")}"><span data-zhlabel>${f.hk ? "中文全称（香港公司没有中文名可不填）" : "中文全称"}</span><input id="${id("zh")}" name="zh" value="${esc(f.zh_name || "")}"${f.hk ? "" : " required"}></label>
@@ -534,7 +567,7 @@ function editorRow(f) {
       <div class="actions wide">
         <button type="submit" class="primary">保存为已核实</button>
         <button type="button" data-cancel>取消</button>
-        ${f.verified_at ? `<button type="button" class="danger" data-delete="${esc(f.firm_key)}">删除中文名</button>` : ""}
+        ${opt.extra || (f.verified_at ? `<button type="button" class="danger" data-delete="${esc(f.firm_key)}">删除中文名</button>` : "")}
       </div>
     </form>
   </td></tr>`;
@@ -754,6 +787,81 @@ $("dupeRows").addEventListener("click", async e => {
     await loadDupes();
   } catch (err) { toast(err.message, true); renderDupes(); }
 });
+
+// ---------- AI中文名审核 ----------
+let sugs = [], sugEditing = null;
+async function loadSuggest() {
+  sugs = await rpc("admin_suggest_list", { p_token: token, p_status: $("sugStatus").value }) || [];
+  if ($("sugStatus").value === "pending") $("sugCount").textContent = sugs.length ? `(${sugs.length})` : "";
+  renderSuggest();
+}
+const normEn = s => String(s || "").toUpperCase().replace(/&/g, " AND ").replace(/\bCOMPANY\b/g, "CO").replace(/\bLIMITED\b/g, "LTD").replace(/[^A-Z0-9]/g, "");
+const SUG_STATUS = { pending: "", accepted: '<span class="tag ok">已通过</span> ', rejected: '<span class="tag none">已驳回</span> ' };
+function renderSuggest() {
+  $("sugTotal").textContent = `共 ${sugs.length} 家`;
+  $("sugRows").innerHTML = sugs.map((s, i) => {
+    const srcs = (s.sources || []).map(x => SRC_NAME[x] || x).join("、");
+    const where = [srcs, s.hold_refs ? "扣留名单 " + s.hold_refs : ""].filter(Boolean).join(" · ");
+    const enOk = s.reg_en && normEn(s.reg_en) === normEn(s.firm_en);
+    const conf = `<span class="tag ${s.confidence === "高" ? "ok" : "mt"}">可信度${esc(s.confidence || "低")}</span>`;
+    const cand = `${SUG_STATUS[s.status] || ""}${conf}${s.hk ? ' <span class="tag none">香港</span>' : ""} <b>${esc(s.zh_name || "（无）")}</b>
+      <div class="small muted">${esc(s.credit_code || "")}</div>
+      ${s.reg_en ? `<div class="small">企查查英文名：${esc(s.reg_en)} ${enOk ? '<span class="tag ok">一致</span>' : '<span class="tag mt">不一致</span>'}</div>` : ""}
+      <div class="small">${esc(s.evidence || "")}</div>
+      <div class="small muted">方法：${esc(s.method || "")}</div>
+      ${s.current_zh ? `<div class="small" style="color:var(--bad)">"企业中文名"页已有：${esc(s.current_zh)}（${esc(s.current_by || "")}）</div>` : ""}
+      ${s.decided_by ? `<div class="small muted">审核人：${esc(s.decided_by)} · ${esc(String(s.decided_at || "").slice(0, 10))}</div>` : ""}`;
+    let row = `<tr data-key="${esc(s.firm_key)}">
+      <td class="num">${i + 1}</td>
+      <td><b>${esc(s.firm_en)}</b><div class="small muted">${esc(where)}${s.city ? " · " + esc(s.city) : ""}${s.fei ? " · FEI " + esc(String(s.fei).replace(/、/g, "、FEI ")) : ""}</div>
+        ${s.fda_address ? `<div class="small muted">FDA 地址：${esc(s.fda_address)}</div>` : ""}</td>
+      <td class="num">${s.n ? s.n + " 次" : '<span class="small muted">仅扣留名单</span>'}</td>
+      <td class="num">${esc(s.last_date || s.hold_listed || "")}<div class="small muted">${esc(s.last_product || "")}</div></td>
+      <td>${cand}</td>
+      <td>${searchLinks(s)}<span class="links">${s.zh_name ? `<a href="https://www.qcc.com/web/search?key=${encodeURIComponent(s.zh_name)}" target="_blank" rel="noopener">企查查查中文名</a>` : ""}<a href="https://www.baidu.com/s?wd=${encodeURIComponent(s.firm_en)}" target="_blank" rel="noopener">百度</a></span></td>
+      <td>${s.status === "pending" ? `<button type="button" data-sedit="${esc(s.firm_key)}">核实</button>`
+          : `<button type="button" data-reopen="${esc(s.firm_key)}">重新审核</button>`}</td>
+    </tr>`;
+    if (sugEditing === s.firm_key) {
+      const f = { firm_key: s.firm_key, firm_en: s.firm_en, zh_name: s.zh_name, credit_code: s.credit_code, zh_address: s.zh_address,
+                  brand: s.brand, source_url: "", site_note: "", note: s.note, dissolved: false, hk: s.hk, fda_address: s.fda_address };
+      row += editorRow(f, { prefix: "sg", extra: `<button type="button" class="danger" data-reject="${esc(s.firm_key)}">驳回</button>` });
+    }
+    return row;
+  }).join("") || `<tr><td colspan="7" class="muted">没有符合条件的企业。</td></tr>`;
+}
+$("sugRows").addEventListener("click", async e => {
+  const ed = e.target.closest("[data-sedit]"), cancel = e.target.closest("[data-cancel]"),
+        rej = e.target.closest("[data-reject]"), reo = e.target.closest("[data-reopen]");
+  if (ed) { sugEditing = sugEditing === ed.dataset.sedit ? null : ed.dataset.sedit; renderSuggest(); const z = $("sg-zh"); if (z) z.focus(); }
+  if (cancel) { sugEditing = null; renderSuggest(); }
+  if (rej || reo) {
+    try {
+      await rpc("admin_suggest_decide", { p_token: token, p_key: (rej || reo).dataset[rej ? "reject" : "reopen"], p_status: rej ? "rejected" : "pending" });
+      sugEditing = null; await loadSuggest(); toast(rej ? "已驳回" : "已放回待审核");
+    } catch (err) { toast(err.message, true); }
+  }
+});
+$("sugRows").addEventListener("submit", async e => {
+  const form = e.target.closest("form[data-save]"); if (!form) return;
+  e.preventDefault();
+  const s = sugs.find(x => x.firm_key === form.dataset.save), d = new FormData(form);
+  try {
+    await rpc("admin_save_firm6", { p_token: token, p_key: s.firm_key, p_firm_en: s.firm_en, p_zh: d.get("zh"),
+      p_zh_address: d.get("addr"), p_credit_code: d.get("code"), p_source_url: d.get("url"), p_note: d.get("note"),
+      p_dissolved: d.get("gone") === "on", p_brand: d.get("brand"), p_site_note: d.get("sitenote"), p_hk: d.get("hk") === "on" });
+    await rpc("admin_suggest_decide", { p_token: token, p_key: s.firm_key, p_status: "accepted" });
+    sugEditing = null; await loadSuggest(); loadFirms().catch(() => {}); toast("已保存为已核实");
+  } catch (err) { toast(err.message, true); }
+});
+$("sugRows").addEventListener("change", e => {   // 香港公司 checkbox, same as the 企业中文名 page
+  if (e.target.name !== "hk") return;
+  const form = e.target.closest("form"), hk = e.target.checked;
+  form.querySelector("[data-codelabel]").textContent = hk ? "商业登记证号码 BRN" : "统一社会信用代码";
+  form.querySelector("[data-zhlabel]").textContent = hk ? "中文全称（香港公司没有中文名可不填）" : "中文全称";
+  form.querySelector("[name=zh]").required = !hk;
+});
+$("sugStatus").addEventListener("change", () => { sugEditing = null; loadSuggest().catch(err => toast(err.message, true)); });
 
 // ---------- 反馈 ----------
 let fbItems = [], fbPage = 1, fbTotal = 0;
