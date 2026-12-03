@@ -405,6 +405,14 @@ def main():
         new_terms = {k: sorted(v) for k, v in normalize.untranslated.items() if v}
         if new_terms:
             db.log_run("terms", 0, 0, "review", f"untranslated: {new_terms}")
+    elif db.using_supabase():
+        # export-only runs ("刷新网站数据" in admin, pushes) also rebuild the admin firm list,
+        # so firms merged on the 疑似同一企业 page disappear from it without waiting for the daily run
+        try:
+            r = requests.post(f"{db.URL}/rest/v1/rpc/refresh_firm_all", headers=db._h(), json={}, timeout=120)
+            r.raise_for_status()
+        except Exception:
+            print("firm list refresh skipped:", traceback.format_exc().splitlines()[-1])
 
     export.run(SITE)
     sys.exit(1 if failed else 0)

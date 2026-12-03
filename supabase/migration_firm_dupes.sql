@@ -123,7 +123,8 @@ begin
   end if;
   update firm_dupe set status = 'merged', decided_by = v_user, decided_at = now() where a_key = p_a and b_key = p_b;
   delete from firm_dupe where status = 'pending' and (a_key = v_drop or b_key = v_drop);   -- found again next run if still relevant
-  refresh materialized view concurrently firm_all_mv;
+  -- no refresh of firm_all_mv here: it takes ~2.5 s and the admin (anon) statement timeout is 3 s.
+  -- The daily run and export-only runs ("刷新网站数据") rebuild it.
 end $$;
 
 do $$
