@@ -50,6 +50,7 @@ jobs:
           path: |
             site/img/uk
             site/img/ca
+            site/img/oecd
           key: photos-${{ github.run_id }}
           restore-keys: photos-
 
