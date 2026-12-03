@@ -8,6 +8,7 @@ import hashlib
 import os
 import re
 from datetime import date, timedelta
+from decimal import Decimal
 
 from . import db
 
@@ -120,6 +121,20 @@ PROG = {  # source, kind of notice, action
 }
 
 
+PCT_ITEMS = ("灰分", "蛋白质", "水分")
+
+
+def pct_value(v, standard, problem):
+    """SAMR sheets keep some results as percent-formatted cells (15.9% is stored as 0.159), and the sheet
+    reader only sees the stored number. Show such values as percentages again."""
+    v = (v or "").strip()
+    if not re.fullmatch(r"0?\.\d+", v):
+        return v
+    if "%" in (standard or "") or (not standard and (problem or "") in PCT_ITEMS):
+        return format((Decimal(v) * 100).normalize(), "f") + "%"
+    return v
+
+
 def rows():
     cols = ("id,notice_url,notice_date,item_no,maker,maker_role,product,problem,test_value,standard_value,"
             "seller,platform,origin,spec,brand,prod_date,category,sample_no,disputed,dispute_note,raw,source,program,lab,maker_addr")
@@ -132,7 +147,7 @@ def rows():
         prob = c.get("problem") or ""
         x = prob or ("不合格" if (c.get("program") or "samr_food").endswith("food") else "不合格，具体项目见原文")
         if c.get("test_value"):
-            x += "，检验值 " + c["test_value"]
+            x += "，检验值 " + pct_value(c["test_value"], c.get("standard_value"), prob)
         # other labelled firms (委托方, 进口, 经销...) besides the maker
         others = []
         for part in (c.get("maker_role") or "").split("；"):
