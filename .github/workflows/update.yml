@@ -33,7 +33,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150   # a run without the photo cache downloads all UK, Canada and OECD photos (over an hour)
     steps:
       - uses: actions/checkout@v6
 
