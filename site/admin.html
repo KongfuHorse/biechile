@@ -521,8 +521,7 @@ function searchLinks(f) {
     : (f.profile_url ? `<a href="${esc(f.profile_url)}" target="_blank" rel="noopener">FDA 档案</a>` : "");
   return `<span class="links">` + fda +
     `<a href="https://www.qcc.com/web/search?key=${encodeURIComponent(f.firm_en)}" target="_blank" rel="noopener">企查查搜索</a>` +
-    `<a href="https://www.google.com/search?q=${g}" target="_blank" rel="noopener">Google</a>` +
-    `<a href="https://www.gsxt.gov.cn/" target="_blank" rel="noopener">信用公示系统</a></span>`;
+    `<a href="https://www.google.com/search?q=${g}" target="_blank" rel="noopener">Google</a></span>`;
 }
 function renderFirms() {
   $("firmCount").textContent = `符合条件 ${firmTotal} 家`;
