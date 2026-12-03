@@ -28,8 +28,8 @@ SOURCES = {
     "KRC": {"name": "韩国 国家技术标准院 产品召回 (KATS，数据来自 OECD GlobalRecalls)", "url": "https://globalrecalls.oecd.org"},
 }
 # sources collected but not shown yet: the live site leaves them out until they are approved;
-# the preview workflow sets SHOW_PENDING=1 to show them
-PENDING = () if os.environ.get("SHOW_PENDING") else ("AUC", "KRC")
+# sources still waiting for translation (the preview workflow sets SHOW_PENDING=1 to show them)
+PENDING = () if os.environ.get("SHOW_PENDING") else ()
 INTL = ("JP", "EU", "KR", "SG", "CPSC", "AU", "UK", "CA", "AUC", "KRC")
 
 
