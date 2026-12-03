@@ -21,7 +21,11 @@ COLS = {"品名": "product", "条文": "article", "製造者": "maker", "シッ�
         "不適格内容": "violation", "担当検疫所": "station", "輸入者名": "importer", "原因": "cause",
         "措置状況": "action", "備考": "inspection", "公表日": "date"}
 
-ACTION_ZH = [("廃棄、積み戻し等を指示", "责令销毁或退回"), ("全量保管", "全部封存"), ("全量", "全部"),
+ACTION_ZH = [("廃棄、積み戻し等を指示", "责令销毁或退回"), ("全量保管", "全部封存"),
+             ("食用外用の原料として利用", "用作非食用原料"), ("食用外の原料として利用", "用作非食用原料"),
+             ("第三国（香港へ）輸出", "出口至第三国（中国香港）"), ("残余分は回収の上廃棄済み", "其余已召回并销毁"),
+             ("販売済み", "已售出"), ("消費済み", "已消费"), ("廃棄済み", "已销毁"), ("保管中", "封存中"),
+             ("残余", "其余"), ("残り", "其余"), ("一部", "部分"), ("及び", "及"), ("全量", "全部"),
              ("積み戻し", "退回"), ("積戻し", "退回"), ("食用外転用", "改作非食用"), ("廃棄", "销毁"),
              ("滅却", "销毁"), ("焼却", "焚烧"), ("回収", "召回"), ("等", "等")]
 INSPECTION_ZH = {"自主検査": "企业自检", "命令検査": "命令检查", "検査命令": "命令检查", "モニタリング検査": "监测检查",
@@ -116,6 +120,25 @@ def group(r):
     return "食品"
 
 
+# words that only appear in what was done with the goods (not in the cause column)
+ACT_WORDS = ("廃棄", "積み戻し", "積戻し", "保管", "販売", "消費", "回収", "輸出", "利用", "転用", "返送", "滅却", "焼却")
+
+
+def pick_action(r):
+    """A few rows in MHLW's sheets have the cause and action columns swapped."""
+    a, c = (r.get("action") or "").strip(), (r.get("cause") or "").strip()
+    if a and c and not any(w in a for w in ACT_WORDS) and any(w in c for w in ACT_WORDS):
+        return c
+    return a
+
+
+def inspection_zh(s):
+    s = (s or "").strip()
+    for ja, zh in INSPECTION_ZH.items():
+        s = s.replace(ja, zh)
+    return re.sub(r"\s*\n\s*", "、", s)
+
+
 def action_zh(s):
     s = (s or "").strip()
     for ja, zh in ACTION_ZH:
@@ -126,7 +149,7 @@ def action_zh(s):
 def normalize(r, tr):
     """tr: {'product': zh or None, 'detail': zh or None, 'probs': [..] or None} from the translation cache."""
     machine = bool(tr.get("product") or tr.get("detail"))
-    insp = INSPECTION_ZH.get(r.get("inspection") or "", r.get("inspection") or "")
+    insp = inspection_zh(r.get("inspection"))
     return {
         "id": rec_id(r), "src": "JP", "pub_date": r["date"].isoformat(), "insp_date": None,
         "grp": group(r), "ind": "", "ntype": None,
@@ -136,7 +159,7 @@ def normalize(r, tr):
         "detail": tr.get("detail") or r.get("violation") or "", "legal_limit": "",
         "quantity": "", "firm": r.get("maker") or r.get("shipper") or "",
         "importer": re.sub(r"\s+", " ", r.get("importer") or ""),
-        "lab_tested": True, "entry_no": "", "action": action_zh(r.get("action")) + (f"（{insp}）" if insp else ""),
+        "lab_tested": True, "entry_no": "", "action": action_zh(pick_action(r)) + (f"（{insp}）" if insp else ""),
         "url": INDEX, "raw": {k: (v.isoformat() if isinstance(v, dt.date) else v) for k, v in r.items()},
         "machine_translated": machine,
     }
