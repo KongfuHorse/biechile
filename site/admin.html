@@ -536,7 +536,7 @@ function renderFirms() {
       <td class="num">${rank}</td>
       <td><b>${esc(f.firm_en)}</b><div class="small muted">${esc(srcs)}${f.city ? " · " + esc(f.city) : ""}${f.fei ? " · FEI " + esc(String(f.fei).replace(/、/g, "、FEI ")) : ""}</div></td>
       <td class="num">${f.n} 次</td>
-      <td class="num">${esc(f.last_date)}<div class="small muted">${esc(f.last_product || "")}</div></td>
+      <td class="num">${esc(f.last_date)}<div class="small muted" style="white-space:normal;min-width:7em;max-width:11em">${esc(f.last_product || "")}</div></td>
       <td>${zh}</td>
       <td>${searchLinks(f)}</td>
       <td>${canEdit(f) ? `<button type="button" data-edit="${esc(f.firm_key)}">${f.verified_at ? "修改" : "核实"}</button>` : '<span class="small muted">仅管理员可改</span>'}</td>
@@ -815,10 +815,10 @@ function renderSuggest() {
       <td><b>${esc(s.firm_en)}</b><div class="small muted">${esc(where)}${s.city ? " · " + esc(s.city) : ""}${s.fei ? " · FEI " + esc(String(s.fei).replace(/、/g, "、FEI ")) : ""}</div>
         ${s.fda_address ? `<div class="small muted">FDA 地址：${esc(s.fda_address)}</div>` : ""}</td>
       <td class="num">${s.n ? s.n + " 次" : '<span class="small muted">仅扣留名单</span>'}</td>
-      <td class="num">${esc(s.last_date || s.hold_listed || "")}<div class="small muted">${esc(s.last_product || "")}</div></td>
+      <td class="num">${esc(s.last_date || s.hold_listed || "")}<div class="small muted" style="white-space:normal;min-width:7em;max-width:11em">${esc(s.last_product || "")}</div></td>
       <td>${cand}</td>
       <td>${searchLinks(s)}<span class="links">${s.zh_name ? `<a href="https://www.qcc.com/web/search?key=${encodeURIComponent(s.zh_name)}" target="_blank" rel="noopener">企查查查中文名</a>` : ""}<a href="https://www.baidu.com/s?wd=${encodeURIComponent(s.firm_en)}" target="_blank" rel="noopener">百度</a></span></td>
-      <td>${s.status === "pending" ? `<button type="button" data-sedit="${esc(s.firm_key)}">核实</button>`
+      <td style="white-space:nowrap">${s.status === "pending" ? `<button type="button" data-sedit="${esc(s.firm_key)}">核实</button>`
           : `<button type="button" data-reopen="${esc(s.firm_key)}">重新审核</button>`}</td>
     </tr>`;
     if (sugEditing === s.firm_key) {
