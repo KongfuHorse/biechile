@@ -20,6 +20,7 @@ create table if not exists firm_suggest (
 );
 alter table firm_suggest enable row level security;   -- 只能通过下面的函数读写
 grant all on firm_suggest to service_role;
+alter table firm_suggest add column if not exists dissolved boolean not null default false;   -- 工商登记已注销，审核表单里预先勾上
 
 create or replace function _admin_only(p_token text) returns text
 language plpgsql security definer set search_path = public as $$

@@ -803,7 +803,7 @@ function renderSuggest() {
     const where = [srcs, s.hold_refs ? "扣留名单 " + s.hold_refs : ""].filter(Boolean).join(" · ");
     const enOk = s.reg_en && normEn(s.reg_en) === normEn(s.firm_en);
     const conf = `<span class="tag ${s.confidence === "高" ? "ok" : "mt"}">可信度${esc(s.confidence || "低")}</span>`;
-    const cand = `${SUG_STATUS[s.status] || ""}${conf}${s.hk ? ' <span class="tag none">香港</span>' : ""} <b>${esc(s.zh_name || "（无）")}</b>
+    const cand = `${SUG_STATUS[s.status] || ""}${conf}${s.hk ? ' <span class="tag none">香港</span>' : ""}${s.dissolved ? ' <span class="tag none">已注销</span>' : ""} <b>${esc(s.zh_name || "（无）")}</b>
       <div class="small muted">${esc(s.credit_code || "")}</div>
       ${s.reg_en ? `<div class="small">企查查英文名：${esc(s.reg_en)} ${enOk ? '<span class="tag ok">一致</span>' : '<span class="tag mt">不一致</span>'}</div>` : ""}
       <div class="small">${esc(s.evidence || "")}</div>
@@ -823,7 +823,7 @@ function renderSuggest() {
     </tr>`;
     if (sugEditing === s.firm_key) {
       const f = { firm_key: s.firm_key, firm_en: s.firm_en, zh_name: s.zh_name, credit_code: s.credit_code, zh_address: s.zh_address,
-                  brand: s.brand, source_url: "", site_note: "", note: s.note, dissolved: false, hk: s.hk, fda_address: s.fda_address };
+                  brand: s.brand, source_url: "", site_note: "", note: s.note, dissolved: !!s.dissolved, hk: s.hk, fda_address: s.fda_address };
       row += editorRow(f, { prefix: "sg", extra: `<button type="button" class="danger" data-reject="${esc(s.firm_key)}">驳回</button>` });
     }
     return row;
