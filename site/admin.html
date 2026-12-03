@@ -27,7 +27,7 @@
   .logo { font-size:24px; letter-spacing:-.02em; line-height:1; white-space:nowrap; font-weight:700; }
   .logo b { color:var(--accent); }
   .logo small { font-size:14px; font-weight:500; color:var(--muted); margin-left:8px; }
-  .wrap { max-width:1180px; margin:0 auto; padding:20px 16px 60px; }
+  .wrap { max-width:2000px; margin:0 auto; padding:20px 24px 60px; }
   h1 { font-size:22px; margin:0; }
   h2 { font-size:16px; margin:0 0 6px; }
   .muted { color:var(--muted); }
@@ -76,7 +76,11 @@
   @media (max-width:700px) { .dpair { grid-template-columns:1fr; } }
   .tag.none { color:var(--muted); border:1px dashed var(--line); }
   .tag.mt { color:var(--muted); border:1px dashed var(--muted); }
-  .links a { margin-right:8px; white-space:nowrap; font-size:12px; }
+  .links { display:flex; flex-wrap:wrap; gap:2px 10px; }
+  .links a { white-space:nowrap; font-size:12px; }
+  th.w-firm { min-width:16em; }
+  th.w-cand { min-width:22em; }
+  th.w-links { min-width:12em; }
 
   /* 编辑区 */
   tr.editor td { background:var(--accent-soft); }
@@ -202,7 +206,7 @@
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>#</th><th>企业（原文）</th><th>上榜</th><th>最近一次</th><th>AI 候选中文名</th><th>查证</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th class="w-firm">企业（原文）</th><th>上榜</th><th>最近一次</th><th class="w-cand">AI 候选中文名</th><th class="w-links">查证</th><th></th></tr></thead>
         <tbody id="sugRows"></tbody>
       </table>
     </div>
