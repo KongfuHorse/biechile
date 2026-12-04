@@ -97,13 +97,14 @@ def apply_translations():
             if q["task"] == "item" and q["src"] in rules:
                 pf, df, norm = rules[q["src"]]
                 match = (q["payload"] or {}).get("match") or ""
-                if match:
+                if match:  # every record with this product text: the answer may be for its product or only its problem text
                     recs = db.fetch_table("records", "id,raw," + ",".join(fields),
-                                          f"&src=eq.{q['src']}&machine_translated=eq.false&product_orig=eq.{quote(match, safe='')}")
+                                          f"&src=eq.{q['src']}&product_orig=eq.{quote(match, safe='')}")
                     for x in recs:
                         n = norm(x["raw"], mt.lookup(q["src"], pf(x["raw"]) or "", df(x["raw"]) or "", cache))
-                        if n["machine_translated"]:
-                            db.update(x["id"], {f: n[f] for f in fields})
+                        new = {f: n[f] for f in fields}
+                        if n["machine_translated"] and any(new[f] != x.get(f) for f in fields):
+                            db.update(x["id"], new)
                             changed += 1
             elif q["task"] == "term":
                 col = {"fda_product": "product", "fda_industry": "ind"}.get(q["src"])
