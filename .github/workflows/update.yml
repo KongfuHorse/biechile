@@ -44,14 +44,42 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Keep UK and Canada product photos between runs (only new ones are downloaded)
-        uses: actions/cache@v4
+      # Product photos are kept between runs, one cache per folder, so adding a new photo folder later
+      # does not throw away the others. The export only downloads photos that are not already on disk.
+      - name: Restore UK photos
+        id: c_uk
+        uses: actions/cache/restore@v4
+        with:
+          path: site/img/uk
+          key: photos-uk-${{ github.run_id }}
+          restore-keys: photos-uk-
+
+      - name: Restore Canada photos
+        id: c_ca
+        uses: actions/cache/restore@v4
+        with:
+          path: site/img/ca
+          key: photos-ca-${{ github.run_id }}
+          restore-keys: photos-ca-
+
+      - name: Restore OECD photos
+        id: c_oecd
+        uses: actions/cache/restore@v4
+        with:
+          path: site/img/oecd
+          key: photos-oecd-${{ github.run_id }}
+          restore-keys: photos-oecd-
+
+      # Fallback while the per-folder caches do not exist yet: the old combined cache (expires by itself after 7 days unused)
+      - name: Restore old combined photo cache
+        if: ${{ steps.c_uk.outputs.cache-matched-key == '' || steps.c_ca.outputs.cache-matched-key == '' || steps.c_oecd.outputs.cache-matched-key == '' }}
+        uses: actions/cache/restore@v4
         with:
           path: |
             site/img/uk
             site/img/ca
             site/img/oecd
-          key: photos-${{ github.run_id }}
+          key: photos-none
           restore-keys: photos-
 
       - name: Fetch new records and export JSON
@@ -72,6 +100,28 @@ jobs:
           else
             python -m pipeline.run --skip ${{ github.event.inputs.skip }}
           fi
+
+      # Saved even when the run fails or hits the time limit, so photos already downloaded are not lost
+      - name: Save UK photos
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: site/img/uk
+          key: photos-uk-${{ github.run_id }}
+
+      - name: Save Canada photos
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: site/img/ca
+          key: photos-ca-${{ github.run_id }}
+
+      - name: Save OECD photos
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: site/img/oecd
+          key: photos-oecd-${{ github.run_id }}
 
       - name: Add Cloudflare Web Analytics
         if: ${{ vars.CF_BEACON_TOKEN != '' }}
