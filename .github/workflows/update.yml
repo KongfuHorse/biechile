@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 150   # a run without the photo cache downloads all UK, Canada and OECD photos (over an hour)
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # needed to see which files a push changed
 
       - uses: actions/setup-python@v6
         with:
@@ -82,6 +84,44 @@ jobs:
           key: photos-none
           restore-keys: photos-
 
+      # A push that only changes site files (pages, admin, styles) does not need to read the whole database
+      # again (about 20 MB of Supabase traffic each time): it reuses the data from the last full export.
+      # The check compares against the commit of that last full export (kept in .export_sha), not just the
+      # previous push, so a pipeline change whose own run was skipped still gets a full export.
+      - name: Restore the data from the last full export
+        id: c_data
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .export_sha
+            site/data
+            site/img
+            !site/img/uk
+            !site/img/ca
+            !site/img/oecd
+          key: sitedata-${{ github.run_id }}
+          restore-keys: sitedata-
+
+      - name: Decide whether only site files changed since the last full export
+        id: mode
+        run: |
+          mode=full
+          if [ "${{ github.event_name }}" = "push" ] && [ -f .export_sha ] && [ -f site/data/meta.json ]; then
+            base=$(cat .export_sha)
+            if files=$(git diff --name-only "$base" "${{ github.sha }}" 2>/dev/null); then
+              printf 'changed since the last full export (%s):\n%s\n' "$base" "$files"
+              if ! printf '%s\n' "$files" | grep -qvE '^(site/|\.github/|$)'; then mode=pages; fi
+            fi
+          fi
+          if [ "$mode" = full ]; then
+            # do not let restored data stand in for a fresh export
+            rm -rf site/data .export_sha
+            if [ -d site/img ]; then find site/img -mindepth 1 -maxdepth 1 ! -name uk ! -name ca ! -name oecd -exec rm -rf {} +; fi
+          fi
+          echo "mode: $mode"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
       - name: Fetch new records and export JSON
         id: fetch
         continue-on-error: true   # still deploy the site if one source fails
@@ -93,6 +133,13 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PYTHONUNBUFFERED: "1"
         run: |
+          if [ "${{ steps.mode.outputs.mode }}" = "pages" ]; then
+            echo "only site files changed: reusing data from ${{ steps.c_data.outputs.cache-matched-key }}, database not read"
+            python -c "from pipeline import en_page; en_page.build('site')"
+            exit 0
+          fi
+          echo "full=yes" >> "$GITHUB_OUTPUT"
+          echo "${{ github.sha }}" > .export_sha
           if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event.inputs.export_only }}" = "yes" ]; then
             python -m pipeline.run --export-only
           elif [ -n "${{ github.event.inputs.since }}" ]; then
@@ -122,6 +169,21 @@ jobs:
         with:
           path: site/img/oecd
           key: photos-oecd-${{ github.run_id }}
+
+      # Kept for page-only pushes. Saved after every full export that wrote meta.json, even if one source failed,
+      # so a later page-only push never puts older data back online.
+      - name: Save the exported data
+        if: ${{ always() && steps.fetch.outputs.full == 'yes' && hashFiles('site/data/meta.json') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .export_sha
+            site/data
+            site/img
+            !site/img/uk
+            !site/img/ca
+            !site/img/oecd
+          key: sitedata-${{ github.run_id }}
 
       - name: Add Cloudflare Web Analytics
         if: ${{ vars.CF_BEACON_TOKEN != '' }}
