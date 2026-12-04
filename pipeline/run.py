@@ -2,6 +2,7 @@
   python -m pipeline.run                     # daily update: new TW notices + FDA last 30 days, then export
   python -m pipeline.run --since 2023-01-01  # backfill from a date
   python -m pipeline.run --export-only       # only rebuild the website JSON files
+  python -m pipeline.run --fetch-only        # fetch and store, no export (Claude Duet translates, then an export runs)
   python -m pipeline.run --skip tw us        # skip sources: tw us jp eu kr sg sfa cpsc au uk ca img
 """
 import argparse
@@ -11,6 +12,7 @@ import traceback
 
 import requests
 from datetime import date, timedelta
+from urllib.parse import quote
 
 from . import au, cn_daily, cpsc, db, eu, export, fda_address, firms, hk, holds, images, jp, kr, mt, normalize, oecd, sfa, sg, sources, uk, ca
 
@@ -41,6 +43,100 @@ def translate_new_terms():
     for v in normalize.untranslated.values():
         v.clear()
     return total
+
+
+def queue_new_terms():
+    """Without the API: FDA terms missing from the reference tables go to the queue for Claude Duet."""
+    examples = {
+        "fda_product": normalize._fda_product_zh,
+        "fda_industry": normalize.IND_ZH,
+        "fda_code": {normalize.CODE_TEXT[c]: zh for c, (zh, _) in normalize.FDA_CODE.items() if c in normalize.CODE_TEXT},
+    }
+    n = 0
+    for kind, terms in normalize.untranslated.items():
+        rows = []
+        for t in sorted(x for x in terms if x):
+            text = f"{t}: {normalize.CODE_TEXT.get(t, t)}" if kind == "fda_code" else t
+            rows.append((t, {"term": text, "style": mt.STYLE[kind], "examples": mt._examples(kind, examples[kind])}))
+        n += mt.queue("term", kind, rows)
+    return n
+
+
+# How to rebuild a stored record from its raw data once Claude Duet has translated its text:
+# source -> (product text, problem text, normalize(raw, translations)). Same functions as the daily fetch uses.
+def _apply_rules():
+    return {
+        "JP": (lambda r: r["product"], lambda r: r.get("violation"), jp.normalize),
+        "EU": (lambda r: eu.product_text(r) or eu.subject(r), eu.subject, eu.normalize),
+        "KR": (kr.product_text, lambda r: r["violation"], kr.normalize),
+        "CPSC": (cpsc.product_text, cpsc.detail_text, cpsc.normalize),
+        "AU": (lambda r: r.get("product", ""), au.detail_text, au.normalize),
+        "SG": (sg.product_text, sg.detail_text, sg.normalize),
+        "UK": (uk.product_text, uk.detail_text, lambda r, tr: uk.normalize(r, tr, r.get("_biz"))),
+        "CA": (ca.product_text, ca.detail_text, lambda r, tr: ca.normalize(r, tr, uk.problems_text)),
+        "AUC": (oecd.product_text, oecd.detail_text, lambda r, tr: oecd.normalize("AUC", r, tr, uk.problems_text)),
+        "KRC": (oecd.product_text, oecd.detail_text, lambda r, tr: oecd.normalize("KRC", r, tr, uk.problems_text)),
+    }
+
+
+def apply_translations():
+    """Put the answers Claude Duet gave (translation_queue rows with answered_at) into the stored records,
+    then delete those queue rows. Returns the number of records changed."""
+    if not db.using_supabase():
+        return 0
+    rows = db.fetch_table("translation_queue", "id,task,src,key,payload", "&answered_at=not.is.null&order=id")
+    if not rows:
+        return 0
+    cache = mt.load_cache()
+    for kind, m in cache.items():
+        normalize.MT.setdefault(kind, {}).update(m)
+    rules, done, changed, sfa_answered = _apply_rules(), [], 0, False
+    fields = ("product", "detail", "problems", "machine_translated")
+    for q in rows:
+        try:
+            if q["task"] == "item" and q["src"] in rules:
+                pf, df, norm = rules[q["src"]]
+                match = (q["payload"] or {}).get("match") or ""
+                if match:
+                    recs = db.fetch_table("records", "id,raw," + ",".join(fields),
+                                          f"&src=eq.{q['src']}&machine_translated=eq.false&product_orig=eq.{quote(match, safe='')}")
+                    for x in recs:
+                        n = norm(x["raw"], mt.lookup(q["src"], pf(x["raw"]) or "", df(x["raw"]) or "", cache))
+                        if n["machine_translated"]:
+                            db.update(x["id"], {f: n[f] for f in fields})
+                            changed += 1
+            elif q["task"] == "term":
+                col = {"fda_product": "product", "fda_industry": "ind"}.get(q["src"])
+                cond = f"&{col}=eq.{quote(q['key'], safe='')}" if col else f"&detail=like.*{quote(q['key'] + ' [' + q['key'] + ']', safe='')}*"
+                for x in db.fetch_table("records", "id,raw", "&src=eq.US" + cond):
+                    n = normalize.normalize_fda(x["raw"])
+                    db.update(x["id"], {f: n[f] for f in ("product", "detail", "ind", "problems", "machine_translated")})
+                    changed += 1
+            elif q["task"] == "sfa":
+                sfa_answered = True
+            done.append(q["id"])
+        except Exception:
+            db.log_run("apply", 0, 0, "error", f"queue row {q['id']}: " + traceback.format_exc())
+    if sfa_answered:  # the SFA articles Duet read are now stored; this run turns them into records
+        try:
+            run_sfa(None, cache)
+        except Exception:
+            db.log_run("SFA", 0, 0, "error", traceback.format_exc())
+            done = [i for i in done if i not in {q["id"] for q in rows if q["task"] == "sfa"}]
+    for i in range(0, len(done), 100):
+        requests.delete(f"{db.URL}/rest/v1/translation_queue?id=in.({','.join(map(str, done[i:i + 100]))})",
+                        headers=db._h(), timeout=60).raise_for_status()
+    for v in normalize.untranslated.values():
+        v.clear()
+    db.log_run("apply", len(done), changed, "ok", "answers from Claude Duet applied (queue rows / records changed)")
+    return changed
+
+
+def open_queue():
+    try:
+        return len(db.fetch_table("translation_queue", "id", "&answered_at=is.null"))
+    except Exception:
+        return -1
 
 
 # Japan, EU and Korea: fetch, translate new text with Claude, store
@@ -267,6 +363,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", help="backfill start date YYYY-MM-DD")
     ap.add_argument("--export-only", action="store_true")
+    ap.add_argument("--fetch-only", action="store_true", help="fetch and store, no export")
     ap.add_argument("--skip", nargs="*", default=[], help="sources to skip: tw us jp eu kr sg sfa cpsc au uk ca oecd hk cn holds img firms")
     a = ap.parse_args()
     print("storage:", "Supabase" if db.using_supabase() else "local file")
@@ -302,6 +399,8 @@ def main():
                     done = translate_new_terms()
                     note += f" machine_translated={done}"
                     recs = [normalize.normalize_fda(r) for r in raw]
+                elif any(normalize.untranslated.values()):
+                    note += f" queued_for_duet={queue_new_terms()}"
                 n = db.upsert(recs)
                 try:
                     note += f" addresses={fda_address.save(raw)}"
@@ -405,6 +504,14 @@ def main():
         new_terms = {k: sorted(v) for k, v in normalize.untranslated.items() if v}
         if new_terms:
             db.log_run("terms", 0, 0, "review", f"untranslated: {new_terms}")
+        # answers Claude Duet gave since the last run (if any), then tell Duet the fetch is done
+        try:
+            apply_translations()
+        except Exception:
+            db.log_run("apply", 0, 0, "error", traceback.format_exc())
+        db.log_run("FETCH", 0, 0, "error" if failed else "ok", f"open queue for Claude Duet: {open_queue()}")
+        if a.fetch_only:
+            sys.exit(1 if failed else 0)
     elif db.using_supabase():
         # export-only runs ("刷新网站数据" in admin, pushes) also rebuild the admin firm list,
         # so firms merged on the 疑似同一企业 page disappear from it without waiting for the daily run
@@ -413,8 +520,14 @@ def main():
             r.raise_for_status()
         except Exception:
             print("firm list refresh skipped:", traceback.format_exc().splitlines()[-1])
+        # translations Claude Duet finished after the morning fetch
+        try:
+            print("records changed by Claude Duet's translations:", apply_translations())
+        except Exception:
+            db.log_run("apply", 0, 0, "error", traceback.format_exc())
 
     export.run(SITE)
+    db.log_run("EXPORT", 0, 0, "ok", f"open queue for Claude Duet: {open_queue()}")
     sys.exit(1 if failed else 0)
 
 

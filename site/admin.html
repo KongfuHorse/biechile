@@ -159,7 +159,7 @@
       <ul>
         <li>企业按英文名归并（不分大小写、标点、空格、连字符，&amp;/AND、CO./COMPANY 这类写法算同一家），和网站"企业上榜次数"一致。</li>
         <li>保存时至少要填统一社会信用代码或来源或官网，方便以后查证。</li>
-        <li id="firmRefreshHelp">保存后，网站会在下一次每日更新（每天早上 6:23，纽约时间）后显示；想马上显示，点右上角"刷新网站数据"，约 3 分钟生效。</li>
+        <li id="firmRefreshHelp">保存后，网站会在下一次每日更新（每天早上 7 点到 9 点半之间，纽约时间）后显示；想马上显示，点右上角"刷新网站数据"，约 3 分钟生效。</li>
         <li class="reviewer-only hidden">你可以核实还没核实的企业，也可以修改或删除自己审核过的。别人审核过的企业只能查看，需要改的话请联系管理员。</li>
       </ul>
     </div>
@@ -215,7 +215,7 @@
   <!-- 翻译核对 -->
   <section id="tab-terms" class="card hidden">
     <div class="help">
-      对照表里没有的新名称，以及日本、欧盟、韩国的内容，会先由 AI（Claude Haiku）自动翻译，网站上标"机翻"。在这里改好译文，点"确认"后，标记会在下一次每日更新后去掉。"全部确认"会把所有待核对的译文按现有内容一次确认（不只是当前页）。"问题类型"一行填中文类型名，多个用竖线 | 隔开，例如：农药残留|污染物。
+      对照表里没有的新名称，以及日本、欧盟、韩国等外文来源的内容，每天由 Claude Duet 自动翻译，网站上标"机翻"。"英文页"开头的几类是韩国、日本、台湾、香港、大陆、深圳记录在英文页上的英文（这一行左边是中文原文，译文框里是英文）。在这里改好译文，点"确认"后，标记会在下一次每日更新后去掉。"全部确认"会把所有待核对的译文按现有内容一次确认（不只是当前页）。"问题类型"一行填中文类型名，多个用竖线 | 隔开，例如：农药残留|污染物。
     </div>
     <div class="bar">
       <label class="small" for="termStatus">显示
@@ -350,7 +350,10 @@ const KIND_NAMES = { fda_product: "FDA 产品名", fda_industry: "FDA 行业类�
   cpsc_product: "美国 CPSC 产品名", cpsc_detail: "美国 CPSC 危害和销售情况", cpsc_prob: "美国 CPSC 问题类型",
   uk_product: "英国 OPSS 产品名", uk_detail: "英国 OPSS 危害和处理措施", uk_prob: "英国 OPSS 问题类型",
   ca_product: "加拿大 卫生部 产品名", ca_detail: "加拿大 卫生部 危害说明", ca_prob: "加拿大 卫生部 问题类型",
-  au_product: "澳大利亚 产品名", au_detail: "澳大利亚 不合格原因", au_prob: "澳大利亚 问题类型" };
+  au_product: "澳大利亚 产品名", au_detail: "澳大利亚 不合格原因", au_prob: "澳大利亚 问题类型",
+  auc_product: "澳大利亚 ACCC 产品名", auc_detail: "澳大利亚 ACCC 危害说明", auc_prob: "澳大利亚 ACCC 问题类型",
+  krc_product: "韩国 KATS 产品名", krc_detail: "韩国 KATS 危害说明", krc_prob: "韩国 KATS 问题类型",
+  en_P: "英文页 产品名", en_D: "英文页 问题和检出", en_L: "英文页 限量", en_T: "英文页 类别", en_A: "英文页 处理措施", en_N: "英文页 备注" };
 const PAGE = 10;   // items per page in all three tabs
 function pager(el, page, total, go) {
   const pages = Math.max(1, Math.ceil(total / PAGE));

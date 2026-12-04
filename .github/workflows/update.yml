@@ -1,8 +1,12 @@
 name: Daily update and deploy
 
 on:
+  # Daily: GitHub fetches and stores new records (no export). Claude Duet then translates what is new
+  # (translation_queue in Supabase) and starts an export run (export_only=yes). If Duet has not exported by
+  # the backup time, the backup run exports anyway, so the site never stays a day behind.
   schedule:
-    - cron: "23 11 * * *"   # every day 11:23 UTC (6:23 New York, winter time)
+    - cron: "23 10 * * *"   # fetch: 10:23 UTC (5:23 New York in winter, 6:23 in summer)
+    - cron: "23 14 * * *"   # backup export: 14:23 UTC (9:23 New York in winter), skipped if an export ran after the fetch
   workflow_dispatch:
     inputs:
       since:
@@ -10,7 +14,11 @@ on:
         required: false
         default: ""
       export_only:
-        description: "yes = only rebuild the website from the database (no fetching). Used by the admin page's refresh button."
+        description: "yes = only rebuild the website from the database (no fetching). Used by the admin page's refresh button and by Claude Duet."
+        required: false
+        default: ""
+      fetch_only:
+        description: "yes = only fetch and store new records, no export (what the morning schedule does)."
         required: false
         default: ""
       skip:
@@ -46,9 +54,28 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Decide what this run does
+        id: plan
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          kind=export
+          if [ "${{ github.event.schedule }}" = "23 10 * * *" ] || [ "${{ github.event.inputs.fetch_only }}" = "yes" ]; then
+            kind=fetch
+          elif [ "${{ github.event.schedule }}" = "23 14 * * *" ]; then
+            last=$(curl -s "$SUPABASE_URL/rest/v1/runs?select=source&source=in.(FETCH,EXPORT)&order=started_at.desc&limit=1" \
+                   -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY")
+            echo "latest of FETCH/EXPORT: $last"
+            if printf '%s' "$last" | grep -q EXPORT; then kind=skip; else kind=backup; fi
+          fi
+          echo "kind: $kind"
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+
       # Product photos are kept between runs, one cache per folder, so adding a new photo folder later
       # does not throw away the others. The export only downloads photos that are not already on disk.
       - name: Restore UK photos
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         id: c_uk
         uses: actions/cache/restore@v4
         with:
@@ -57,6 +84,7 @@ jobs:
           restore-keys: photos-uk-
 
       - name: Restore Canada photos
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         id: c_ca
         uses: actions/cache/restore@v4
         with:
@@ -65,6 +93,7 @@ jobs:
           restore-keys: photos-ca-
 
       - name: Restore OECD photos
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         id: c_oecd
         uses: actions/cache/restore@v4
         with:
@@ -74,7 +103,7 @@ jobs:
 
       # Fallback while the per-folder caches do not exist yet: the old combined cache (expires by itself after 7 days unused)
       - name: Restore old combined photo cache
-        if: ${{ steps.c_uk.outputs.cache-matched-key == '' || steps.c_ca.outputs.cache-matched-key == '' || steps.c_oecd.outputs.cache-matched-key == '' }}
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' && (steps.c_uk.outputs.cache-matched-key == '' || steps.c_ca.outputs.cache-matched-key == '' || steps.c_oecd.outputs.cache-matched-key == '') }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -124,15 +153,20 @@ jobs:
 
       - name: Fetch new records and export JSON
         id: fetch
+        if: ${{ steps.plan.outputs.kind != 'skip' }}
         continue-on-error: true   # still deploy the site if one source fails
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           FDA_USER: ${{ secrets.FDA_USER }}
           FDA_KEY: ${{ secrets.FDA_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # no ANTHROPIC_API_KEY: since Dec 2026 Claude Duet translates (see docs/duet.md), the run calls no API
           PYTHONUNBUFFERED: "1"
         run: |
+          if [ "${{ steps.plan.outputs.kind }}" = "fetch" ]; then
+            python -m pipeline.run --fetch-only --skip ${{ github.event.inputs.skip }}
+            exit $?
+          fi
           if [ "${{ steps.mode.outputs.mode }}" = "pages" ]; then
             echo "only site files changed: reusing data from ${{ steps.c_data.outputs.cache-matched-key }}, database not read"
             python -c "from pipeline import en_page; en_page.build('site')"
@@ -140,7 +174,7 @@ jobs:
           fi
           echo "full=yes" >> "$GITHUB_OUTPUT"
           echo "${{ github.sha }}" > .export_sha
-          if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event.inputs.export_only }}" = "yes" ]; then
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event.inputs.export_only }}" = "yes" ] || [ "${{ steps.plan.outputs.kind }}" = "backup" ]; then
             python -m pipeline.run --export-only
           elif [ -n "${{ github.event.inputs.since }}" ]; then
             python -m pipeline.run --since "${{ github.event.inputs.since }}" --skip ${{ github.event.inputs.skip }}
@@ -150,21 +184,21 @@ jobs:
 
       # Saved even when the run fails or hits the time limit, so photos already downloaded are not lost
       - name: Save UK photos
-        if: always()
+        if: ${{ always() && steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         uses: actions/cache/save@v4
         with:
           path: site/img/uk
           key: photos-uk-${{ github.run_id }}
 
       - name: Save Canada photos
-        if: always()
+        if: ${{ always() && steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         uses: actions/cache/save@v4
         with:
           path: site/img/ca
           key: photos-ca-${{ github.run_id }}
 
       - name: Save OECD photos
-        if: always()
+        if: ${{ always() && steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         uses: actions/cache/save@v4
         with:
           path: site/img/oecd
@@ -186,15 +220,17 @@ jobs:
           key: sitedata-${{ github.run_id }}
 
       - name: Add Cloudflare Web Analytics
-        if: ${{ vars.CF_BEACON_TOKEN != '' }}
+        if: ${{ vars.CF_BEACON_TOKEN != '' && steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         run: |
           sed -i "s|<!-- CF_BEACON -->|<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon='{\"token\": \"${{ vars.CF_BEACON_TOKEN }}\"}'></script>|" site/index.html
           if [ -f site/en/index.html ]; then sed -i "s|<!-- CF_BEACON -->|<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon='{\"token\": \"${{ vars.CF_BEACON_TOKEN }}\"}'></script>|" site/en/index.html; fi
 
       - name: Stop if no data was exported (keeps the old site online)
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         run: test -f site/data/meta.json
 
       - name: Copy the site to the VPS (biechile.com is served from there)
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         continue-on-error: true   # a VPS problem must not stop the GitHub Pages deploy
         env:
           KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -219,15 +255,19 @@ jobs:
             site/ root@$HOST:/var/www/biechile/
 
       - uses: actions/configure-pages@v6
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
 
       - uses: actions/upload-pages-artifact@v5
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         with:
           path: site
 
       - name: Wait for GitHub to register the uploaded site (deploy sometimes cannot find it right away)
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         run: sleep 20
 
       - id: deploy
+        if: ${{ steps.plan.outputs.kind != 'fetch' && steps.plan.outputs.kind != 'skip' }}
         uses: actions/deploy-pages@v5
 
       - name: Mark run as failed if a source failed

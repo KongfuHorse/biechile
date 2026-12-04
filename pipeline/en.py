@@ -265,10 +265,32 @@ _TR = None
 
 
 def _tr6():
+    """en_tr.json (the first full translation, Dec 2026) plus what Claude Duet added later: term_translations
+    rows of kind en_P, en_D, ... (source = the Chinese text, zh = the English)."""
     global _TR
     if _TR is None:
         _TR = json.load(open(os.path.join(os.path.dirname(__file__), "en_tr.json"), encoding="utf-8"))
+        from . import db
+        try:
+            for x in db.fetch_table("term_translations", "kind,source,zh", "&kind=like.en_*&order=kind,source"):
+                _TR.setdefault(x["kind"][3:], {})[x["source"]] = x["zh"]
+        except Exception as e:
+            print("English translations from the database not loaded:", e)
     return _TR
+
+
+# Chinese texts with no English yet: (kind, text) -> {"src", "context"}; sent to the queue for Claude Duet
+MISSING = {}
+
+
+def queue_missing():
+    from . import mt
+    by_kind = {}
+    for (kind, zh), info in MISSING.items():
+        by_kind.setdefault(kind, []).append((zh, {"zh": zh, **info}))
+    n = sum(mt.queue("en", kind, rows) for kind, rows in by_kind.items())
+    MISSING.clear()
+    return n
 
 
 _CJK = re.compile(r"[぀-ヿ㐀-鿿가-힯]")
@@ -342,19 +364,28 @@ def _date(v):
     return re.sub(r"(\d)[年月]", r"\1", v)
 
 
-def _look(kind, zh):
-    """English for Chinese site text; text with no CJK is returned as it is; None when no translation."""
+_CTX = {}
+
+
+def _look(kind, zh, ask=True):
+    """English for Chinese site text; text with no CJK is returned as it is; None when no translation
+    (then, with ask, the text goes on the list for Claude Duet)."""
     zh = (zh or "").strip()
     if not zh or not _CJK.search(zh):
         return zh
-    return _tr6()[kind].get(zh)
+    out = _tr6().get(kind, {}).get(zh)
+    if out is None and ask:
+        MISSING.setdefault((kind, zh), dict(_CTX))
+    return out
 
 
 def _note_part(part, src):
     m = re.match(r"^\s*([^：︰]{1,14})[：︰](.*)$", part)
+    _CTX.pop("label", None)
     if not m:
         return _look("N", part)
     lab, val = m.group(1).strip(), m.group(2).strip()
+    _CTX["label"] = lab
     if lab in NOTE_SKIP:
         return ""
     name = NOTE_LABEL.get(lab)
@@ -370,10 +401,10 @@ def _note_part(part, src):
         mm = re.search(r"（(\d{4})年(\d{1,2})月）", val)
         out = ("Korea MFDS list of violations by Chinese food exports" + (f" ({_MON[int(mm.group(2)) - 1]} {mm.group(1)})" if mm else "")
                + ", as compiled in Chinese by the Guangdong WTO/SPS platform") if "广东省WTO/SPS" in val else _look("N", val)
+    elif lab in ("生产日期", "此日期前最佳", "此日期或之前食用") and re.fullmatch(r"[\s\d年月日./\-–~至（）()：:]*", val):
+        out = _look("N", val, ask=False) or _date(val)
     else:
         out = _look("N", val)
-        if out is None and lab in ("生产日期", "此日期前最佳", "此日期或之前食用"):
-            out = _date(val)
     if out is None or _CJK.search(out) and lab not in NOTE_KEEP:
         return None
     return f"{name}: {out}"
@@ -401,6 +432,8 @@ def record6(zh_short):
     """English record for a translated source; None while its product or detail has no English yet."""
     s = zh_short
     src = s["src"]
+    _CTX.clear()
+    _CTX.update(src=src, product=s.get("p") or "")
     p, x = _look("P", s.get("p")), _look("D", s.get("x"))
     if not p or x is None:
         return None

@@ -5,6 +5,7 @@ Supabase table term_translations with status 'machine', so each term is translat
 Records that use a machine translation get machine_translated = true and show a "机翻" tag
 on the website until a person checks the term and sets status = 'verified'.
 """
+import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -38,6 +39,26 @@ STYLE = {
 
 def available():
     return bool(API_KEY)
+
+
+# ---------------- work for Claude Duet ----------------
+# Without an API key nothing is sent to the Anthropic API. Texts that still need a translation go into the
+# Supabase table translation_queue; Claude Duet answers them every morning (duet_answer() in the database),
+# and the next run applies the answers to the stored records (run.apply_translations).
+def queue(task, src, rows):
+    """rows: [(key, payload dict)]. Rows already in the queue stay as they are. Returns how many were sent."""
+    if not rows or not db.using_supabase():
+        return 0
+    body = [{"task": task, "src": src, "key": k, "payload": p} for k, p in dict(rows).items()]
+    for i in range(0, len(body), 200):
+        r = requests.post(f"{db.URL}/rest/v1/translation_queue?on_conflict=task,src,key", json=body[i:i + 200],
+                          headers=db._h({"Prefer": "resolution=ignore-duplicates,return=minimal"}), timeout=60)
+        r.raise_for_status()
+    return len(body)
+
+
+def item_key(product, detail):
+    return hashlib.md5(f"{product}\n{detail}".encode("utf-8")).hexdigest()
 
 
 def _load_glossary():
@@ -288,16 +309,26 @@ def prepare(src, rows, get_product, get_detail, cache):
         need_d = d and (d not in cache[kd] or d not in cache[kb])
         if (need_p or need_d) and (p, d) not in seen:
             seen.add((p, d))
-            todo.append({"product": p if need_p else "", "detail": d if need_d else ""})
+            todo.append({"product": p if need_p else "", "detail": d if need_d else "", "match": p})
     if todo and available():
-        got = translate_items(src, todo)
+        got = translate_items(src, [{"product": x["product"], "detail": x["detail"]} for x in todo])
         for kind, part in ((kp, "product"), (kd, "detail"), (kb, "prob")):
             save(kind, got[part])
             cache[kind].update(got[part])
+    elif todo:
+        nonfood = src in NONFOOD_SRCS
+        queue("item", src, [(item_key(x["product"], x["detail"]), {
+            **x, "match": x["match"], "lang": SRC_LANG.get(src, ""), "types": "nonfood" if nonfood else "food",
+            "glossary": glossary_note([x["product"], x["detail"]])}) for x in todo])
 
-    def tr(r):
-        p, d = get_product(r) or "", get_detail(r) or ""
-        probs = cache[kb].get(d)
-        return {"product": cache[kp].get(p), "detail": cache[kd].get(d),
-                "probs": probs.split("|") if probs else None}
-    return tr
+    return lambda r: lookup(src, get_product(r) or "", get_detail(r) or "", cache)
+
+
+def lookup(src, p, d, cache):
+    """Translations of one record's product and problem text: {product, detail, probs} (None where missing)."""
+    k = src.lower()
+    probs = cache.get(f"{k}_prob", {}).get(d)
+    allowed = NONFOOD_TYPES if src in NONFOOD_SRCS else PROBLEM_TYPES
+    probs = [x for x in probs.split("|") if x in allowed] or ["其他"] if probs else None
+    return {"product": cache.get(f"{k}_product", {}).get(p), "detail": cache.get(f"{k}_detail", {}).get(d),
+            "probs": probs}

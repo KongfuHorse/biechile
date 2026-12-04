@@ -133,16 +133,37 @@ def key(p):
     return re.sub(r"[\s\W_]+", "", n)
 
 
+def stored_extractions():
+    """{(url, lastPublished): products} read from articles earlier (by Claude Duet, or the API before Dec 2026)."""
+    try:
+        return {(x["url"], x["published"]): x["products"] for x in db.fetch_table("sfa_extract", "url,published,products", "&order=url")}
+    except Exception:
+        return {}
+
+
 def fetch(since, known=(), delay=0.5):
-    """[(article, [(index, product)])] oldest first, products from China only. Needs the Claude key.
+    """[(article, [(index, product)])] oldest first, products from China only.
+    Each article is read once: the product list is kept in sfa_extract. Articles not read yet go to the
+    queue for Claude Duet (or to the API if a key is set) and are added by a later run.
     known: names (see key()) of Chinese products stored earlier, so follow-ups without an origin still match."""
-    if not mt.available():
-        return []
     known = set(known)
-    out = []
+    have = stored_extractions()
+    out, queued = [], []
     for a in sorted(articles(since), key=lambda x: x["lastPublished"]):
-        text = article_text(a["url"])
-        prods = extract(a["title"], text)
+        k = (a["url"], a["lastPublished"])
+        if k in have:
+            prods = have[k]
+        elif mt.available():
+            prods = extract(a["title"], article_text(a["url"]))
+            _save_extraction(a, prods, mt.MODEL)
+            time.sleep(delay)
+        else:
+            queued.append((f"{a['url']}|{a['lastPublished']}", {
+                "url": a["url"], "published": a["lastPublished"], "title": a.get("title") or "",
+                "text": article_text(a["url"]), "prompt": PROMPT.format(types="、".join(mt.PROBLEM_TYPES), title="", text="")
+                .split("\n\nTitle:")[0]}))
+            time.sleep(delay)
+            continue
         keep = []
         for i, p in enumerate(prods):
             if not isinstance(p, dict):
@@ -153,8 +174,16 @@ def fetch(since, known=(), delay=0.5):
                 keep.append((i, p))
         if keep:
             out.append((a, keep))
-        time.sleep(delay)
+    if queued:
+        mt.queue("sfa", "SFA", queued)
     return out
+
+
+def _save_extraction(a, prods, model):
+    if db.using_supabase():
+        requests.post(f"{db.URL}/rest/v1/sfa_extract?on_conflict=url,published",
+                      json=[{"url": a["url"], "published": a["lastPublished"], "products": prods, "model": model}],
+                      headers=db._h({"Prefer": "resolution=merge-duplicates,return=minimal"}), timeout=60)
 
 
 def normalize(a, i, p):

@@ -235,6 +235,10 @@ def run(out_dir):
     try:
         export_en(out_dir, en_year, alias)
         print(f"english records: {sum(len(v) for v in en_year.values())}, left out (no English original): {dict(en_miss)}")
+        try:
+            print("texts sent to Claude Duet for English:", en.queue_missing())
+        except Exception as e:
+            print("English queue not written:", e)
         en_page.build(out_dir)
     except Exception as e:  # the English page is optional; never block the export
         print("english page skipped:", e)
