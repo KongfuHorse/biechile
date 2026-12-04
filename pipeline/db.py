@@ -25,18 +25,6 @@ def _h(extra=None):
     return h
 
 
-_wire_logged = set()
-
-
-def _log_wire(name, r):
-    """Print once per table whether Supabase compressed the response (checks how much egress an export uses)."""
-    if name in _wire_logged:
-        return
-    _wire_logged.add(name)
-    print(f"wire {name}: Content-Encoding={r.headers.get('Content-Encoding') or 'none'}, "
-          f"Content-Length={r.headers.get('Content-Length') or '?'}, decoded bytes={len(r.content)}")
-
-
 def _load_local():
     if not os.path.exists(LOCAL):
         return {}
@@ -85,7 +73,6 @@ def fetch_all(columns="*"):
             r = requests.get(f"{URL}/rest/v1/records", params=q,
                              headers=_h({"Prefer": "count=exact"} if total is None else {}), timeout=120)
             r.raise_for_status()
-            _log_wire("records", r)
             if total is None:
                 total = int(r.headers.get("Content-Range", "*/-1").split("/")[-1])
             batch = r.json()
@@ -107,7 +94,6 @@ def fetch_table(name, select="*", query=""):
         r = requests.get(f"{URL}/rest/v1/{name}?select={select}{query}",
                          headers=_h({"Range-Unit": "items", "Range": f"{len(out)}-{len(out) + step - 1}"}), timeout=120)
         r.raise_for_status()
-        _log_wire(name, r)
         rows = r.json()
         out += rows
         if len(rows) < step or "limit=" in query:
