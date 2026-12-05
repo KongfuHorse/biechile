@@ -226,13 +226,13 @@ LINES = {
     "function shortName(": "function shortName(name) { return name; }   // English source names read better in full",
 }
 
-SRC_OPTIONS = ('<select id="f-src"><option value="">All</option><option value="US">US FDA</option><option value="EU">EU RASFF (food)</option>'
-               '<option value="SG">EU Safety Gate (non-food)</option><option value="CPSC">US CPSC (consumer products)</option>'
-               '<option value="UK">UK OPSS (non-food)</option><option value="CA">Health Canada (consumer products)</option>'
-               '<option value="AUC">Australia ACCC (consumer products)</option><option value="KRC">Korea KATS (consumer products)</option>'
-               '<option value="AU">Australia (food)</option><option value="SFA">Singapore Food Agency</option>'
-               '<option value="JP">Japan MHLW (food)</option><option value="KR">Korea MFDS (food)</option><option value="TW">Taiwan FDA (food)</option>'
-               '<option value="HK">Hong Kong CFS (food)</option><option value="CN">Mainland China SAMR</option><option value="SZ">Shenzhen AMR</option></select>')
+SRC_OPTIONS = ('<select id="f-src">'
+               '<option value="">All</option><option value="US">US FDA</option><option value="CPSC">US CPSC (consumer products)</option>'
+               '<option value="EU">EU RASFF (food)</option><option value="SG">EU Safety Gate (non-food)</option><option value="UK">UK OPSS (non-food)</option>'
+               '<option value="CA">Health Canada (consumer products)</option><option value="AU">Australia (food)</option><option value="AUC">Australia ACCC (consumer products)</option>'
+               '<option value="JP">Japan MHLW (food)</option><option value="KR">Korea MFDS (food)</option><option value="KRC">Korea KATS (consumer products)</option>'
+               '<option value="SFA">Singapore Food Agency</option><option value="TW">Taiwan FDA (food)</option><option value="HK">Hong Kong CFS (food)</option>'
+               '<option value="CN">Mainland China SAMR</option><option value="SZ">Shenzhen AMR</option></select>')
 
 HEAD_EXTRA = (f'<link rel="alternate" hreflang="zh-CN" href="{URL}/">\n<link rel="alternate" hreflang="en" href="{URL}/en/">\n'
               '<meta name="description" content="Official notices from regulators in the US, EU, UK, Canada, Australia, Singapore, Japan, Korea, Taiwan, Hong Kong and mainland China '
