@@ -596,7 +596,9 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     view.forEach(function (r) { if (r.f) firms[r.f.toLowerCase()] = 1; });
     var lab = view.filter(function (r) { return r.lab; }).length;
     $("t-rec").textContent = fmt(view.length);
-    $("t-rec-sub").textContent = SRC.filter(function (k) { return per[k]; }).map(function (k) { return SRC_NAME[k] + " " + fmt(per[k]); }).join(" · ");
+    var byC = CTRY.map(function (g) { return [g.n, g.s.reduce(function (a, k) { return a + (per[k] || 0); }, 0)]; });
+    SRC.forEach(function (k) { if (per[k] && !SRC_CTRY[k]) byC.push([SRC_NAME[k], per[k]]); });   // a source not yet given a country
+    $("t-rec-sub").textContent = byC.filter(function (x) { return x[1]; }).map(function (x) { return x[0] + " " + fmt(x[1]); }).join(" · ");
     $("t-ship").textContent = fmt(Object.keys(entries).length + others);
     var onlyCN = view.length && per.CN === view.length;
     $("t-ship-sub").textContent = !us.length ? (onlyCN ? "每个抽检样品算一批" : "每条通报算一批")
