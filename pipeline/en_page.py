@@ -184,7 +184,16 @@ PAIRS = [
     ("""'<div><span class="pill nt" title="通报列了多个原产国">多国原产（含中国）</span></div>'""", """'<div><span class="pill nt" title="The notification lists several countries of origin">several origins incl. China</span></div>'"""),
     ("""'<span class="pill mt" title="机器翻译，待人工核对">机翻</span>'""", """'<span class="pill mt" title="Translated by AI, not yet checked">AI translated</span>'"""),
     ('data-k="检测"', 'data-k="Testing"'),
-    ("""h += SOON.map(function (n) { return '<span class="src-chip"><i class="dot"></i>' + esc(n) + ' <span class="soon">· 准备接入</span></span>'; }).join("");""", ""),
+    # data sources box and the monthly chart, grouped by country
+    ('var shown = CTRY.concat([{ k: "other", n: "其他", s: [] }])', 'var shown = CTRY.concat([{ k: "other", n: "Other", s: [] }])'),
+    ('if (rest.length) groups.push({ k: "other", n: "其他", s: rest });', 'if (rest.length) groups.push({ k: "other", n: "Other", s: rest });'),
+    ('<span class="src-lbl">数据来源</span>', '<span class="src-lbl">Data sources</span>'),
+    ('" 个国家和地区，" + keys.length + " 个官方机构</span>"', '" countries and regions, " + keys.length + " official sources</span>"'),
+    ("""'<span class="src-more"><span class="open">全部 ' + keys.length + ' 个</span><span class="close">收起</span></span>""",
+     """'<span class="src-more"><span class="open">All ' + keys.length + '</span><span class="close">Hide</span></span>"""),
+    ("""'<div class="src-row soon"><span class="src-c">准备接入</span>""", """'<div class="src-row soon"><span class="src-c">Coming soon</span>"""),
+    ('"（" + parts.map(function (x) { return SRC_FULL[x] + " " + d.by[k][x]; }).join("，") + "）"',
+     '" (" + parts.map(function (x) { return SRC_FULL[x] + " " + d.by[k][x]; }).join(", ") + ")"'),
     ("""$("foot").textContent = "数据更新：" + meta.built + "。本站只汇集官方公开信息，不代表对任何企业或产品的评价。";""",
      """$("foot").textContent = "Data updated " + meta.built + ". This site only collects official public notices and does not make any judgement of any firm or product.";"""),
     ("""function span(i) { return i === 1 ? need[0] : need[i - 1] + "–" + need[0]; }   // years already shown""",
@@ -213,6 +222,8 @@ LINES = {
     "var SRC_FULL = {": 'var SRC_FULL = { US: "US FDA", EU: "EU RASFF", SG: "EU Safety Gate", SFA: "Singapore Food Agency", CPSC: "US CPSC", UK: "UK OPSS", CA: "Health Canada", AUC: "Australia ACCC", KRC: "Korea KATS", AU: "Australia agriculture", KR: "Korea MFDS", JP: "Japan MHLW", TW: "Taiwan FDA", HK: "Hong Kong Centre for Food Safety", CN: "SAMR", SZ: "Shenzhen AMR" };',
     "var LINK = {": 'var LINK = { US: "FDA firm profile", EU: "RASFF notice", SG: "Safety Gate notice", SFA: "SFA notice", CPSC: "CPSC notice", UK: "OPSS notice", CA: "Recall notice", AUC: "ACCC notice", KRC: "KATS notice", AU: "Report", KR: "MFDS notice", JP: "MHLW list", TW: "TFDA notice", HK: "CFS notice", CN: "SAMR notice", SZ: "Shenzhen notice" };',
     "var L10N = {};": "var L10N = " + json.dumps(en.LABELS, ensure_ascii=False) + ";",
+    "var CTRY = [": 'var CTRY = [{ k: "us", n: "US", s: ["US", "CPSC"] }, { k: "eu", n: "EU", s: ["EU", "SG"] }, { k: "uk", n: "UK", s: ["UK"] }, { k: "ca", n: "Canada", s: ["CA"] }, { k: "au", n: "Australia", s: ["AU", "AUC"] }, { k: "jp", n: "Japan", s: ["JP"] }, { k: "kr", n: "Korea", s: ["KR", "KRC"] }, { k: "sg", n: "Singapore", s: ["SFA"] }, { k: "tw", n: "Taiwan", s: ["TW"] }, { k: "hk", n: "Hong Kong", s: ["HK"] }, { k: "cn", n: "Mainland China", s: ["CN", "SZ"] }];',
+    "function shortName(": "function shortName(name) { return name; }   // English source names read better in full",
 }
 
 SRC_OPTIONS = ('<select id="f-src"><option value="">All</option><option value="US">US FDA</option><option value="EU">EU RASFF (food)</option>'
@@ -240,7 +251,9 @@ def build(site_dir):
     s = s.replace("family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@700", "family=Noto+Sans:wght@400;500;700&family=Noto+Serif:wght@700", 1)
     s = s.replace('--font-display: "Noto Serif SC", "Songti SC", serif;', '--font-display: "Noto Serif", Georgia, serif;', 1)
     s = s.replace('--font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;', '--font-body: "Noto Sans", system-ui, sans-serif;', 1)
-    s = s.replace("</style>", "h1 .h-en { font-family: var(--font-display); font-size: 34px; font-weight: 700; margin-right: 12px; }\n</style>", 1)
+    s = s.replace("</style>", "h1 .h-en { font-family: var(--font-display); font-size: 34px; font-weight: 700; margin-right: 12px; }\n"
+                  ".src-row { grid-template-columns: 9em 1fr; }   /* room for \"Mainland China\" */\n"
+                  "@media (max-width: 600px) { .src-row { grid-template-columns: 7.8em 1fr; } }\n</style>", 1)
     s = re.sub(r"<h1>.*?</h1>", lambda m: H1, s, count=1, flags=re.S)
     s = s.replace('<a class="fb-link" href="/en/" hreflang="en" lang="en">English</a>', "", 1)
     s = s.replace('<a class="fb-link" href="/feedback.html">反馈</a>', '<a class="fb-link" href="/" hreflang="zh-CN" lang="zh-CN">中文</a>', 1)

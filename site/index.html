@@ -23,22 +23,21 @@
   --line: #dce1e6;
   --accent: #0f5c6e;
   --logo: #1677ff;
-  --us: #3d5d9c;
-  --tw: #2c8570;
-  --jp: #b5475b;
-  --eu: #7058b8;
-  --kr: #8a6d1f;
-  --sg: #c0602a;
-  --sfa: #3b8a3e;
-  --cpsc: #5a6b8c;
-  --au: #b08a1e;
-  --cn: #9c2c5b;
-  --hk: #0f7c8c;
-  --uk: #5b7f1a;
-  --ca: #b8323f;
-  --auc: #8a5a00;
-  --krc: #2f6f8f;
-  --sz: #6a4fb3;
+  /* one color per country or region (checked for color-blind safety in the chart's stacking order:
+     us eu uk ca au jp kr sg tw hk cn); every source takes the color of its country */
+  --c-us: #3452b0; --c-eu: #9a7dd9; --c-uk: #518d08; --c-ca: #99322f; --c-au: #ae8701; --c-jp: #c54977;
+  --c-kr: #1184b4; --c-sg: #0a6c00; --c-tw: #0d9f87; --c-hk: #c15617; --c-cn: #7e3c87;
+  --us: var(--c-us); --cpsc: var(--c-us);
+  --eu: var(--c-eu); --sg: var(--c-eu);
+  --uk: var(--c-uk);
+  --ca: var(--c-ca);
+  --au: var(--c-au); --auc: var(--c-au);
+  --jp: var(--c-jp);
+  --kr: var(--c-kr); --krc: var(--c-kr);
+  --sfa: var(--c-sg);
+  --tw: var(--c-tw);
+  --hk: var(--c-hk);
+  --cn: var(--c-cn); --sz: var(--c-cn);
   --crit: #b3261e;
   --warn: #a8640a;
   --calm: #8a949e;
@@ -50,13 +49,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #10161b; --surface: #172028; --ink: #e5eaee; --muted: #9ba7b2; --line: #2a353f;
-    --accent: #62b4c6; --logo: #4096ff; --us: #8fa9e0; --tw: #6cc5ac; --jp: #ee8c9d; --eu: #b3a3f0; --kr: #d9b25a; --sg: #f0a070; --sfa: #8fd18f; --cpsc: #a9b8d6; --au: #e3c35d; --cn: #e08ab0; --hk: #5cc8d6; --uk: #a5c96a; --ca: #f08a94; --auc: #e0a84a; --krc: #7cc0e0; --sz: #a995ec; --crit: #f08a82; --warn: #e3a64c; --calm: #7d8893; --chip: #1f2a33;
+    --accent: #62b4c6; --logo: #4096ff; --c-us: #1f71c3; --c-eu: #aa87da; --c-uk: #76ae37; --c-ca: #bc4957; --c-au: #ac850b; --c-jp: #db69a0; --c-kr: #03a2de; --c-sg: #138230; --c-tw: #04b49e; --c-hk: #e7753f; --c-cn: #a64fa1; --crit: #f08a82; --warn: #e3a64c; --calm: #7d8893; --chip: #1f2a33;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #10161b; --surface: #172028; --ink: #e5eaee; --muted: #9ba7b2; --line: #2a353f;
-  --accent: #62b4c6; --logo: #4096ff; --us: #8fa9e0; --tw: #6cc5ac; --jp: #ee8c9d; --eu: #b3a3f0; --kr: #d9b25a; --sg: #f0a070; --sfa: #8fd18f; --cpsc: #a9b8d6; --au: #e3c35d; --cn: #e08ab0; --hk: #5cc8d6; --uk: #a5c96a; --ca: #f08a94; --auc: #e0a84a; --krc: #7cc0e0; --sz: #a995ec; --crit: #f08a82; --warn: #e3a64c; --calm: #7d8893; --chip: #1f2a33;
+  --accent: #62b4c6; --logo: #4096ff; --c-us: #1f71c3; --c-eu: #aa87da; --c-uk: #76ae37; --c-ca: #bc4957; --c-au: #ac850b; --c-jp: #db69a0; --c-kr: #03a2de; --c-sg: #138230; --c-tw: #04b49e; --c-hk: #e7753f; --c-cn: #a64fa1; --crit: #f08a82; --warn: #e3a64c; --calm: #7d8893; --chip: #1f2a33;
   color-scheme: dark;
 }
 
@@ -80,12 +79,44 @@ h1 .logo { display: block; height: 64px; width: auto; color: var(--logo); transf
 h1 .h-sub { font-family: var(--font-display); font-size: 22px; line-height: 1.4; font-weight: 700; }
 @media (max-width: 600px) { h1 .logo { height: 48px; } h1 .h-sub { font-size: 18px; } }
 .lede { margin: 0; color: var(--muted); }
-.sources { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.src-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--chip); color: var(--muted); border: 1px solid transparent; }
-.src-chip.on { color: var(--ink); border-color: var(--line); background: var(--surface); }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--calm); }
+/* data sources: one folded line of countries; opening it lists every source, grouped by country */
+.sources { margin-top: 4px; min-width: 0; }
+.src-box { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.src-box summary { display: flex; align-items: center; gap: 12px; padding: 7px 12px; cursor: pointer; list-style: none; font-size: 13px; }
+.src-box summary::-webkit-details-marker { display: none; }
+.src-box summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.src-lbl { color: var(--muted); white-space: nowrap; }
+.src-line { flex: 1; min-width: 0; display: flex; gap: 14px; overflow: hidden; white-space: nowrap; color: var(--ink);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.src-line span, .src-c { display: inline-flex; align-items: center; gap: 6px; }
+.src-sum { flex: 1; color: var(--muted); display: none; }
+.src-more { color: var(--accent); white-space: nowrap; }
+.src-more::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 2px 3px 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.src-more .close { display: none; }
+.src-box[open] .src-line { display: none; }
+.src-box[open] .src-sum { display: block; }
+.src-box[open] .src-more .open { display: none; }
+.src-box[open] .src-more .close { display: inline; }
+.src-box[open] .src-more::after { transform: rotate(-135deg); margin-bottom: -1px; }
+.src-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 28px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+.src-row { display: grid; grid-template-columns: 6.5em 1fr; gap: 10px; align-items: start; font-size: 13px; min-width: 0; }
+.src-c { padding-top: 3px; font-weight: 500; white-space: nowrap; }
+.src-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.src-links a, .src-links span { padding: 2px 10px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; background: var(--bg); }
+.src-links a:hover { color: var(--accent); border-color: var(--accent); }
+.src-row.soon .src-c { color: var(--muted); font-weight: 400; }
+.src-row.soon .src-links span { color: var(--muted); border-style: dashed; background: transparent; }
+@media (max-width: 900px) { .src-list { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .src-box summary { gap: 8px; padding: 7px 10px; }
+  .src-list { padding: 8px 10px 10px; }
+  .src-row { grid-template-columns: 5.4em 1fr; gap: 6px; font-size: 12.5px; }
+  .src-c { gap: 5px; }
+  .src-links { gap: 5px; }
+  .src-links a, .src-links span { padding: 1px 8px; }
+}
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--calm); }
 .dot.us { background: var(--us); } .dot.tw { background: var(--tw); } .dot.jp { background: var(--jp); } .dot.eu { background: var(--eu); } .dot.kr { background: var(--kr); } .dot.sg { background: var(--sg); } .dot.sfa { background: var(--sfa); } .dot.cpsc { background: var(--cpsc); } .dot.au { background: var(--au); } .dot.cn { background: var(--cn); } .dot.hk { background: var(--hk); } .dot.uk { background: var(--uk); } .dot.ca { background: var(--ca); } .dot.auc { background: var(--auc); } .dot.krc { background: var(--krc); } .dot.sz { background: var(--sz); }
-.src-chip .soon { font-size: 12px; }
 
 main .wrap { display: grid; gap: 20px; padding-top: 20px; padding-bottom: 40px; }
 
@@ -111,7 +142,7 @@ main .wrap { display: grid; gap: 20px; padding-top: 20px; padding-bottom: 40px; 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
 .panel h2 { font-size: 15px; margin: 0 0 8px; font-weight: 700; }
 .panel .note { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
-.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 svg text { fill: var(--muted); font-family: var(--font-body); }
 .bars { display: grid; gap: 6px; }
@@ -396,6 +427,10 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
   var SRC = ["US", "TW", "JP", "EU", "KR", "SG", "SFA", "CPSC", "UK", "CA", "AUC", "KRC", "AU", "CN", "SZ", "HK"];
   var SRC_NAME = { US: "美国", TW: "中国台湾", JP: "日本", EU: "欧盟", KR: "韩国", SG: "欧盟·非食品", SFA: "新加坡", CPSC: "美国·消费品", UK: "英国·非食品", CA: "加拿大·非食品", AUC: "澳大利亚·消费品", KRC: "韩国·消费品", AU: "澳大利亚", CN: "中国大陆", SZ: "深圳", HK: "中国香港" };
   var SRC_FULL = { US: "美国 FDA", TW: "中国台湾 TFDA", JP: "日本 厚生劳动省", EU: "欧盟 RASFF", KR: "韩国 食药处", SG: "欧盟 Safety Gate", SFA: "新加坡 食品局", CPSC: "美国 CPSC", UK: "英国 OPSS", CA: "加拿大 卫生部", AUC: "澳大利亚 ACCC", KRC: "韩国 KATS", AU: "澳大利亚 农业部", CN: "市场监管总局", SZ: "深圳市市场监管局", HK: "香港食物安全中心" };
+  // countries and regions: one color each (--c-xx); also the stacking order of the monthly chart
+  var CTRY = [{ k: "us", n: "美国", s: ["US", "CPSC"] }, { k: "eu", n: "欧盟", s: ["EU", "SG"] }, { k: "uk", n: "英国", s: ["UK"] }, { k: "ca", n: "加拿大", s: ["CA"] }, { k: "au", n: "澳大利亚", s: ["AU", "AUC"] }, { k: "jp", n: "日本", s: ["JP"] }, { k: "kr", n: "韩国", s: ["KR", "KRC"] }, { k: "sg", n: "新加坡", s: ["SFA"] }, { k: "tw", n: "中国台湾", s: ["TW"] }, { k: "hk", n: "中国香港", s: ["HK"] }, { k: "cn", n: "中国大陆", s: ["CN", "SZ"] }];
+  var SRC_CTRY = {};
+  CTRY.forEach(function (c) { c.s.forEach(function (k) { SRC_CTRY[k] = c; }); });
   var LINK = { US: "FDA 企业档案", TW: "TFDA 原文", JP: "厚生劳动省原表", EU: "RASFF 原文", KR: "食药处原文", SG: "Safety Gate 原文", SFA: "食品局原文", CPSC: "CPSC 原文", UK: "OPSS 原文", CA: "加拿大原文", AUC: "ACCC 原文", KRC: "KATS 原文", AU: "澳大利亚原表", CN: "总局通报原文", SZ: "深圳市局原文", HK: "食安中心原文" };
   var SG_IMG = "https://ec.europa.eu/safety-gate-alerts/public/api/notification/";
   var PER = 30;
@@ -585,13 +620,16 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
 
   function renderMonth() {
     var ms = months(), data = ms.map(function (k) {
-      var c = { k: k, n: 0 };
-      SRC.forEach(function (x) { c[x] = 0; });
-      view.forEach(function (r) { if (r.d.slice(0, 7) === k) { c[r.src] = (c[r.src] || 0) + 1; c.n++; } });
+      var c = { k: k, n: 0, by: {} };
+      view.forEach(function (r) {
+        if (r.d.slice(0, 7) !== k) return;
+        var g = SRC_CTRY[r.src], ck = g ? g.k : "other", b = c.by[ck] || (c.by[ck] = {});
+        c[ck] = (c[ck] || 0) + 1; b[r.src] = (b[r.src] || 0) + 1; c.n++;
+      });
       return c;
     });
-    var shown = SRC.filter(function (x) { return data.some(function (d) { return d[x]; }); });
-    $("legend").innerHTML = shown.map(function (x) { return '<span><i class="dot ' + x.toLowerCase() + '"></i>' + SRC_FULL[x] + "</span>"; }).join("");
+    var shown = CTRY.concat([{ k: "other", n: "其他", s: [] }]).filter(function (g) { return data.some(function (d) { return d[g.k]; }); });
+    $("legend").innerHTML = shown.map(function (g) { return '<span><i class="dot" style="background:var(--c-' + g.k + ', var(--calm))"></i>' + g.n + "</span>"; }).join("");
     var max = Math.max.apply(null, data.map(function (d) { return d.n; }).concat([1]));
     var step = max <= 10 ? 2 : max <= 50 ? 10 : max <= 150 ? 25 : max <= 300 ? 50 : 100;
     var top = Math.ceil(max / step) * step;
@@ -605,10 +643,12 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     }
     data.forEach(function (d, i) {
       var x = L + i * cw + (cw - bw) / 2, base = 0;
-      shown.forEach(function (k) {
+      shown.forEach(function (g) {
+        var k = g.k;
         if (!d[k]) return;
-        var y0 = y(base), y1 = y(base + d[k]);
-        s += '<rect x="' + x + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(0, y0 - y1 - (base ? 1 : 0)) + '" fill="var(--' + k.toLowerCase() + ')"><title>' + d.k + " " + SRC_NAME[k] + " " + d[k] + "</title></rect>";
+        var y0 = y(base), y1 = y(base + d[k]), parts = Object.keys(d.by[k]).sort(function (a, b) { return SRC.indexOf(a) - SRC.indexOf(b); });
+        var tip = d.k + " " + g.n + " " + d[k] + (parts.length > 1 ? "（" + parts.map(function (x) { return SRC_FULL[x] + " " + d.by[k][x]; }).join("，") + "）" : "");
+        s += '<rect x="' + x + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(0, y0 - y1 - (base ? 1 : 0)) + '" fill="var(--c-' + k + ', var(--calm))"><title>' + esc(tip) + "</title></rect>";
         base += d[k];
       });
       if (d.n && data.length <= 13) s += '<text x="' + (x + bw / 2) + '" y="' + (y(d.n) - 4) + '" font-size="11" text-anchor="middle" style="fill:var(--ink)">' + d.n + "</text>";
@@ -919,13 +959,25 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 32px; }
     document.querySelectorAll("#tabs button").forEach(function (b) { b.addEventListener("click", function () { setTab(b.dataset.tab); }); });
   }
 
+  function shortName(name, c) { return name.indexOf(c + " ") === 0 ? name.slice(c.length + 1) : name; }   // the country is the row title
   function renderSources() {
-    var h = Object.keys(meta.sources).map(function (k) {
-      var s = meta.sources[k];
-      return '<a class="src-chip on" href="' + esc(s.url) + '" target="_blank" rel="noopener"><i class="dot ' + k.toLowerCase() + '"></i>' + esc(s.name) + "</a>";
+    var keys = Object.keys(meta.sources), groups = CTRY.map(function (c) {
+      return { k: c.k, n: c.n, s: c.s.filter(function (x) { return meta.sources[x]; }) };
+    }).filter(function (g) { return g.s.length; });
+    var rest = keys.filter(function (x) { return !SRC_CTRY[x]; });   // a new source not yet given a country
+    if (rest.length) groups.push({ k: "other", n: "其他", s: rest });
+    var dot = function (g) { return '<i class="dot" style="background:var(--c-' + g.k + ', var(--calm))"></i>'; };
+    var h = '<details class="src-box"><summary><span class="src-lbl">数据来源</span>' +
+      '<span class="src-line">' + groups.map(function (g) { return "<span>" + dot(g) + esc(g.n) + "</span>"; }).join("") + "</span>" +
+      '<span class="src-sum">' + groups.length + " 个国家和地区，" + keys.length + " 个官方机构</span>" +
+      '<span class="src-more"><span class="open">全部 ' + keys.length + ' 个</span><span class="close">收起</span></span></summary><div class="src-list">';
+    h += groups.map(function (g) {
+      return '<div class="src-row"><span class="src-c">' + dot(g) + esc(g.n) + '</span><span class="src-links">' + g.s.map(function (x) {
+        return '<a href="' + esc(meta.sources[x].url) + '" target="_blank" rel="noopener">' + esc(shortName(meta.sources[x].name, g.n)) + "</a>";
+      }).join("") + "</span></div>";
     }).join("");
-    h += SOON.map(function (n) { return '<span class="src-chip"><i class="dot"></i>' + esc(n) + ' <span class="soon">· 准备接入</span></span>'; }).join("");
-    $("sources").innerHTML = h;
+    if (SOON.length) h += '<div class="src-row soon"><span class="src-c">准备接入</span><span class="src-links">' + SOON.map(function (n) { return "<span>" + esc(n) + "</span>"; }).join("") + "</span></div>";
+    $("sources").innerHTML = h + "</div></details>";
     $("foot").textContent = "数据更新：" + meta.built + "。本站只汇集官方公开信息，不代表对任何企业或产品的评价。";
   }
 

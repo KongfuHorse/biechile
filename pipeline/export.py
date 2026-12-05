@@ -24,8 +24,8 @@ SOURCES = {
     "HK": {"name": "中国香港 食物安全中心 食物警报", "url": "https://www.cfs.gov.hk/sc_chi/whatsnew/whatsnew_fa/whatsnew_fa.html"},
     "UK": {"name": "英国 产品安全与标准办公室 产品安全报告和召回 (OPSS)", "url": "https://www.gov.uk/product-safety-alerts-reports-recalls"},
     "CA": {"name": "加拿大 卫生部 消费品召回", "url": "https://recalls-rappels.canada.ca/en"},
-    "AUC": {"name": "澳大利亚 竞争与消费者委员会 消费品召回 (ACCC，数据来自 OECD GlobalRecalls)", "url": "https://globalrecalls.oecd.org"},
-    "KRC": {"name": "韩国 国家技术标准院 产品召回 (KATS，数据来自 OECD GlobalRecalls)", "url": "https://globalrecalls.oecd.org"},
+    "AUC": {"name": "澳大利亚 竞争与消费者委员会 消费品召回 (ACCC)", "url": "https://globalrecalls.oecd.org"},
+    "KRC": {"name": "韩国 国家技术标准院 产品召回 (KATS)", "url": "https://globalrecalls.oecd.org"},
 }
 # sources collected but not shown yet: the live site leaves them out until they are approved;
 # sources still waiting for translation (the preview workflow sets SHOW_PENDING=1 to show them)
